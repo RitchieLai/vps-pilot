@@ -1,0 +1,114 @@
+# 变更日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [未发布]
+
+### 阶段 1：数据层与安全基座
+
+#### 新增
+- `AesGcmCrypto`：AES-256-GCM 加解密（随机 12B IV、128bit 认证标签）
+- `CredentialStore` 接口 + `KeystoreCredentialStore` 实现
+  - 主密钥由 Android Keystore 生成，永不导出
+  - 凭据密文存 SharedPreferences，明文仅存内存
+  - `clearAll()` 同时删除 Keystore 主密钥，历史密文永久不可恢复
+- `BiometricGate`：生物识别门禁
+  - 可用性四级判定（AVAILABLE / NONE_ENROLLED / UNSUPPORTED / NO_DEVICE_CREDENTIAL）
+  - 错误码映射（取消 / 锁定 / 硬件不可用）
+  - 支持回退到设备凭据
+- `LogSanitizer`：日志脱敏
+  - UUID、代理 URI（vless/hysteria2/ss/trojan/tuic）、PEM 私钥块
+  - key=value 与 JSON 引号键名、Bearer token、shortId
+  - IP 掩码工具
+- `SettingsRepository`：12 项偏好设置，Preferences DataStore + Flow
+- Room 数据库：9 张实体表 + 3 个 DAO
+  - `server` / `server_metric` / `server_group`
+  - `node` / `node_probe` / `node_group`
+  - `ip_history` / `alert_event` / `subscription`
+  - 复合索引 `(server_id, timestamp)` 支撑曲线查询
+- `SecurityModule` / `DatabaseModule` 依赖注入装配
+
+#### 修复
+- **LogSanitizer JSON 脱敏漏洞**：原正则无法匹配 `"password": "xxx"` 这种带引号键名，
+  单测第 99 行失败暴露此问题。修正为键名部分整体分组并保留。
+
+#### 测试
+- `AesGcmCryptoTest`：15 项（往返、IV 随机、篡改检测、错误密钥、Unicode、PEM 私钥、边界）
+- `LogSanitizerTest`：17 项（各敏感类型、JSON 格式、IP 掩码）
+- **均实际执行通过**
+
+---
+
+### VPN 内核接入（方案 B：Xray）
+
+#### 决策
+- 用户选定 **Xray 内核**（`2dust/AndroidLibXrayLite`，LGPL-3.0）
+- 放弃 sing-box：查证发现 Maven Central 404、JitPack 全部构建 Error、Release 无 AAR
+
+#### 新增
+- `libs/libv2ray.aar`（v26.12.11，59MB，含 arm64-v8a）
+- `:data:vpn` 模块，通过本地 AAR 引入内核
+- 节点领域模型：`ProxyNode`、`NodeProtocol`、`NodeTransport`、`NodeSecurity`、`VpnState`
+- `XrayConfigBuilder`：将节点模型转换为 Xray JSON 配置
+  - 支持 VLESS（TCP/WS/gRPC）+ TLS / REALITY / 无 TLS
+  - 自动判定 `xtls-rprx-vision` flow（仅 TLS/REALITY + TCP 时启用）
+  - IPv6 地址自动加方括号
+  - JSON 特殊字符转义
+  - Hysteria2 显式拒绝（需 sing-box）
+- `XrayConfigBuilderTest`：12 项单元测试，**实际执行全部通过**
+
+#### 已验证的内核 API（通过 javap 反编译确认）
+```
+libv2ray.Libv2ray
+  static native String checkVersionX()
+  static native void initCoreEnv(String, String)
+  static native long measureOutboundDelay(String configPath, String url)
+  static native CoreController newCoreController(CoreCallbackHandler)
+
+libv2ray.CoreController
+  native void startLoop(String configPath, int displayName)
+  native void stopLoop()
+  native long measureDelay(String url)
+  native String queryAllOutboundTrafficStats()
+  native void registerProcessFinder(ProcessFinder)
+```
+
+#### 注意
+- Hysteria2 不被 Xray 支持，该协议节点需 sing-box 内核（后续单独评估）
+
+---
+
+## [0.1.0] — 2026-12-03
+
+### 阶段 0：项目底座
+
+#### 新增
+- 16 模块 Gradle 多项目骨架（Kotlin DSL）
+- 版本目录 `gradle/libs.versions.toml`，全部版本经仓库实际验证
+- 核心领域模型：`ServerProfile`、`ServerMetrics`、`ServerStatus`、`TestResult`、`TestSummary`、`TestMode`
+- 网络测试统计核心 `TestStatistics`（平均/极值/P50/P95/抖动/成功率）
+- 9 项单元测试并**实际执行通过**
+- Material 3 主题（深色 / 浅色 / 跟随系统）+ 语义状态色 + 排版方案
+- 复用 UI 组件：`RingProgress`、`MetricBar`、`StatusDot`、`EmptyState`
+- 五 Tab 底部导航 + 四个页面骨架 + VPN 占位页
+- 中英双语资源
+- 矢量自适应应用图标
+- 网络安全配置（默认禁明文，仅信任系统 CA）
+- 数据备份排除规则（禁止凭据外泄）
+- GitHub Actions 构建流水线（含单测 + APK 产物上传）
+
+#### 修复
+- **Hilt 版本冲突**：Hilt ≥ 2.58 强制要求 AGP 9.0+（当前 AGP 9 仅 alpha），
+  实测降级到 **2.57.2** 后与 AGP 8.13 兼容并构建成功
+- **`TestStatistics.percentile` 可见性**：原为 `internal` 导致测试无法访问，改为 `public`
+- **WorkManager 版本**：2.10.6 不存在（404），实际最新稳定为 **2.12.0**
+- **androidx.hilt 版本**：从错误引用 `hiltNavigationCompose` 拆出独立 `hiltAndroidx = 1.4.0`
+
+#### 文档
+- `README.md`、`AGENTS.md`、`ARCHITECTURE.md`（docs/）、`REQUIREMENTS.md`、
+  `ROADMAP.md`（docs/）、`TASKS.md`、`CHANGELOG.md`、`TEST_REPORT.md`、
+  `KNOWN_ISSUES.md`、`SECURITY.md`、`THIRD_PARTY_LICENSES.md`、`docs/FEASIBILITY.md`
+
+#### 已知限制
+- 本机无法完成 Android 编译（内存/磁盘不足），需 GitHub Actions
+- VPN 模块因内核依赖阻塞，尚未开始

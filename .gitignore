@@ -1,0 +1,38 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# Android
+*.apk
+*.aab
+*.ap_
+*.dex
+output.json
+captures/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 第三方内核二进制（CI 构建时由 scripts/fetch-xray-aar.sh 下载，不入库）
+libs/*.aar
+libs/*.jar
+
+# 密钥与凭据（严禁提交）
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.key
+secrets.properties
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 默认禁止明文流量，仅信任系统证书 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- 测速功能需要访问部分 HTTP 目标，仅对这些域名放开明文 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">cp.cloudflare.com</domain>
+        <domain includeSubdomains="true">www.gstatic.com</domain>
+    </domain-config>
+</network-security-config>

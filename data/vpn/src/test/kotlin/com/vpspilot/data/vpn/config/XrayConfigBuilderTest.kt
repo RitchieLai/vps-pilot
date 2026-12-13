@@ -1,0 +1,192 @@
+package com.vpspilot.data.vpn.config
+
+import com.vpspilot.core.model.NodeProtocol
+import com.vpspilot.core.model.NodeSecurity
+import com.vpspilot.core.model.NodeTransport
+import com.vpspilot.core.model.ProxyNode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * XrayConfigBuilder 单元测试。
+ *
+ * 验证生成的 JSON 结构符合 Xray-core 配置规范。
+ * 使用字符串断言而非 JSON 解析，以确保字段顺序与格式稳定可预期。
+ */
+class XrayConfigBuilderTest {
+
+    private fun vlessRealityNode() = ProxyNode(
+        name = "测试节点",
+        protocol = NodeProtocol.VLESS,
+        server = "192.0.2.10",
+        port = 443,
+        credentialAlias = "test-alias",
+        security = NodeSecurity.REALITY,
+        transport = NodeTransport.TCP,
+        sni = "www.microsoft.com",
+        // 测试用假数据，非真实节点凭据
+        realityPublicKey = "TEST_PUBLIC_KEY_0000000000000000000000000000",
+        realityShortId = "0123456789abcdef"
+    )
+
+    @Test
+    fun `VLESS Reality 配置包含必需字段`() {
+        val json = XrayConfigBuilder.buildForNode(
+            node = vlessRealityNode(),
+            credential = "11111111-2222-4333-8444-555555555555",
+            localSocksPort = 10808
+        )
+
+        // 基础结构
+        assertTrue("应包含 log", json.contains("\"log\""))
+        assertTrue("应包含 socks 入站", json.contains("\"protocol\":\"socks\""))
+        assertTrue("应监听本地端口", json.contains("\"port\":10808"))
+        assertTrue("应监听 127.0.0.1", json.contains("\"listen\":\"127.0.0.1\""))
+
+        // VLESS 出站
+        assertTrue(json.contains("\"protocol\":\"vless\""))
+        assertTrue(json.contains("\"address\":\"192.0.2.10\""))
+        assertTrue(json.contains("\"port\":443"))
+        assertTrue(json.contains("\"id\":\"11111111-2222-4333-8444-555555555555\""))
+        assertTrue(json.contains("\"encryption\":\"none\""))
+
+        // REALITY 安全层
+        assertTrue(json.contains("\"security\":\"reality\""))
+        assertTrue(json.contains("\"serverName\":\"www.microsoft.com\""))
+        assertTrue(json.contains("\"publicKey\":\"TEST_PUBLIC_KEY_0000000000000000000000000000\""))
+        assertTrue(json.contains("\"shortId\":\"0123456789abcdef\""))
+        assertTrue(json.contains("\"fingerprint\":\"chrome\""))
+    }
+
+    @Test
+    fun `VLESS 加 Reality 加 TCP 应启用 vision flow`() {
+        val json = XrayConfigBuilder.buildForNode(
+            node = vlessRealityNode(),
+            credential = "uuid-here",
+            localSocksPort = 10808
+        )
+        assertTrue(
+            "REALITY + TCP 应带 xtls-rprx-vision",
+            json.contains("\"flow\":\"xtls-rprx-vision\"")
+        )
+    }
+
+    @Test
+    fun `VLESS 加 WebSocket 不应带 vision flow`() {
+        val node = vlessRealityNode().copy(
+            transport = NodeTransport.WS,
+            wsPath = "/ws",
+            wsHost = "example.com"
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+
+        assertTrue("WS 的 flow 应为空", json.contains("\"flow\":\"\""))
+        assertFalse("WS 不应出现 vision", json.contains("xtls-rprx-vision"))
+        assertTrue("应包含 ws 网络", json.contains("\"network\":\"ws\""))
+        assertTrue("应包含 ws 路径", json.contains("\"path\":\"/ws\""))
+        assertTrue("应包含 Host 头", json.contains("\"Host\":\"example.com\""))
+    }
+
+    @Test
+    fun `VLESS 加 gRPC 应生成 serviceName`() {
+        val node = vlessRealityNode().copy(
+            transport = NodeTransport.GRPC,
+            grpcServiceName = "mygrpc"
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+
+        assertTrue(json.contains("\"network\":\"grpc\""))
+        assertTrue(json.contains("\"serviceName\":\"mygrpc\""))
+        assertFalse(json.contains("xtls-rprx-vision"))
+    }
+
+    @Test
+    fun `VLESS TLS 模式生成 tlsSettings`() {
+        val node = vlessRealityNode().copy(
+            security = NodeSecurity.TLS,
+            realityPublicKey = null,
+            realityShortId = null
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+
+        assertTrue(json.contains("\"security\":\"tls\""))
+        assertTrue(json.contains("\"tlsSettings\""))
+        assertTrue(json.contains("\"allowInsecure\":false"))
+        assertFalse("TLS 模式不应出现 realitySettings", json.contains("realitySettings"))
+    }
+
+    @Test
+    fun `无 TLS 节点生成 security none`() {
+        val node = vlessRealityNode().copy(
+            security = NodeSecurity.NONE,
+            realityPublicKey = null,
+            realityShortId = null,
+            sni = null
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+
+        assertTrue(json.contains("\"security\":\"none\""))
+        assertFalse(json.contains("realitySettings"))
+        assertFalse(json.contains("tlsSettings"))
+    }
+
+    @Test
+    fun `allowInsecure 为 true 时正确输出`() {
+        val node = vlessRealityNode().copy(
+            security = NodeSecurity.TLS,
+            allowInsecure = true
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+        assertTrue(json.contains("\"allowInsecure\":true"))
+    }
+
+    @Test
+    fun `IPv6 地址自动添加方括号`() {
+        val node = vlessRealityNode().copy(server = "2001:db8::1")
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+        assertTrue("IPv6 应用方括号包裹", json.contains("\"address\":\"[2001:db8::1]\""))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `Hysteria2 节点应拒绝生成Xray配置`() {
+        val node = vlessRealityNode().copy(protocol = NodeProtocol.HYSTERIA2)
+        XrayConfigBuilder.buildForNode(node, "password", 10808)
+    }
+
+    @Test
+    fun `生成的JSON括号配平`() {
+        val json = XrayConfigBuilder.buildForNode(vlessRealityNode(), "uuid", 10808)
+        val open = json.count { it == '{' }
+        val close = json.count { it == '}' }
+        assertEquals("花括号应成对", open, close)
+
+        val openBracket = json.count { it == '[' }
+        val closeBracket = json.count { it == ']' }
+        assertEquals("方括号应成对", openBracket, closeBracket)
+    }
+
+    @Test
+    fun `特殊字符正确转义`() {
+        // WS 传输才会渲染 path，故必须先切换到 WS
+        val node = vlessRealityNode().copy(
+            transport = NodeTransport.WS,
+            wsPath = "/path\"with\\quote"
+        )
+        val json = XrayConfigBuilder.buildForNode(node, "uuid", 10808)
+        assertTrue("引号应被转义", json.contains("\\\""))
+        assertTrue("反斜杠应被转义", json.contains("\\\\"))
+    }
+
+    @Test
+    fun `不同端口生成正确`() {
+        val json = XrayConfigBuilder.buildForNode(
+            node = vlessRealityNode().copy(port = 20843),
+            credential = "uuid",
+            localSocksPort = 10809
+        )
+        assertTrue(json.contains("\"port\":20843"))
+        assertTrue(json.contains("\"port\":10809"))
+    }
+}

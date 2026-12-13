@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPS Pilot</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_dashboard">看板</string>
+    <string name="nav_servers">服务器</string>
+    <string name="nav_vpn">VPN</string>
+    <string name="nav_nettest">测速</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- 通用 -->
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_delete">删除</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_add">添加</string>
+    <string name="action_retry">重试</string>
+    <string name="action_back">返回</string>
+    <string name="label_loading">加载中…</string>
+    <string name="label_unknown">未知</string>
+    <string name="label_not_implemented">此功能尚未实现</string>
+
+    <!-- 看板 -->
+    <string name="dashboard_title">运行看板</string>
+    <string name="dashboard_empty_title">还没有服务器</string>
+    <string name="dashboard_empty_desc">前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。</string>
+    <string name="metric_cpu">CPU</string>
+    <string name="metric_memory">内存</string>
+    <string name="metric_disk">磁盘</string>
+    <string name="metric_swap">Swap</string>
+    <string name="metric_load">负载</string>
+    <string name="metric_uptime">运行时长</string>
+    <string name="metric_rx">下载</string>
+    <string name="metric_tx">上传</string>
+    <string name="status_online">在线</string>
+    <string name="status_offline">离线</string>
+    <string name="status_unknown">未知</string>
+
+    <!-- 服务器 -->
+    <string name="servers_title">服务器</string>
+    <string name="servers_empty_title">暂无服务器</string>
+    <string name="servers_empty_desc">添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。</string>
+    <string name="server_add">添加服务器</string>
+    <string name="server_alias">名称</string>
+    <string name="server_host">地址</string>
+    <string name="server_port">端口</string>
+    <string name="server_username">用户名</string>
+    <string name="server_auth_type">认证方式</string>
+    <string name="server_auth_password">密码</string>
+    <string name="server_auth_key">私钥</string>
+    <string name="server_password">密码</string>
+    <string name="server_private_key">私钥内容</string>
+    <string name="server_key_passphrase">私钥口令（可选）</string>
+    <string name="server_test_connection">测试连接</string>
+    <string name="server_host_key_changed">主机密钥已变更，可能遭受中间人攻击</string>
+
+    <!-- VPN -->
+    <string name="vpn_title">VPN 节点</string>
+    <string name="vpn_empty_title">暂无节点</string>
+    <string name="vpn_empty_desc">支持手动添加、URI 导入、剪贴板导入和二维码扫描。</string>
+    <string name="vpn_connect">连接</string>
+    <string name="vpn_disconnect">断开</string>
+    <string name="vpn_status_connected">已连接</string>
+    <string name="vpn_status_disconnected">未连接</string>
+
+    <!-- 测速 -->
+    <string name="nettest_title">网络测速</string>
+    <string name="nettest_mode_direct">直连</string>
+    <string name="nettest_mode_node">经节点</string>
+    <string name="nettest_mode_vps">经 VPS</string>
+    <string name="nettest_dns">DNS</string>
+    <string name="nettest_connect">建连</string>
+    <string name="nettest_tls">TLS</string>
+    <string name="nettest_ttfb">首字节</string>
+    <string name="nettest_total">总耗时</string>
+    <string name="nettest_p50">P50</string>
+    <string name="nettest_p95">P95</string>
+    <string name="nettest_jitter">抖动</string>
+    <string name="nettest_success_rate">成功率</string>
+    <string name="nettest_start">开始测试</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_security">安全</string>
+    <string name="settings_biometric">生物识别保护</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_version">版本</string>
+</resources>
