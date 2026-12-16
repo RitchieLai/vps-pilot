@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">运行看板</string>
+    <string name="dashboard_empty_title">还没有服务器</string>
+    <string name="dashboard_empty_desc">前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。</string>
+</resources>

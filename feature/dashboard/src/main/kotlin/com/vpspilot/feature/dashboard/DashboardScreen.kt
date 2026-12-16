@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.design.theme.VpsPilotTheme
 import com.vpspilot.core.ui.component.EmptyState
+import com.vpspilot.feature.dashboard.R
 
 /**
  * Dashboard 首页看板。

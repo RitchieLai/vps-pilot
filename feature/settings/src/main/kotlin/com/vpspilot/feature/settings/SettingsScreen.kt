@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.ui.component.EmptyState
+import com.vpspilot.feature.settings.R
 
 /**
  * SettingsScreen 页面。

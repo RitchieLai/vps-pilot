@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="servers_title">Servers</string>
+    <string name="servers_empty_title">No servers</string>
+    <string name="servers_empty_desc">After adding a VPS you can check status, open a terminal and run tests.</string>
+</resources>

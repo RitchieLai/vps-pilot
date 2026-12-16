@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="servers_title">服务器</string>
+    <string name="servers_empty_title">暂无服务器</string>
+    <string name="servers_empty_desc">添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。</string>
+</resources>
