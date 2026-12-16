@@ -41,6 +41,9 @@ include(":data:ssh")
 include(":data:net")
 include(":data:vpn")
 
+// Xray 内核打包模块（把本地 .aar 变成模块依赖，供 AAR 打包使用）
+include(":libs:xray")
+
 // Features
 include(":feature:dashboard")
 include(":feature:servers")
