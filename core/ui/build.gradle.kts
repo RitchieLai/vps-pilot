@@ -29,6 +29,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:design"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
