@@ -20,7 +20,7 @@ dependencyResolutionManagement {
         // 本地 maven 仓库：存放 Xray 内核 AAR
         // AGP 不允许 Library 直接依赖本地 .aar 文件，
         // 通过标准 maven 坐标引入即可规避该限制
-        maven { url = uri("${'$'}rootDir/maven") }
+        maven { url = uri("$rootDir/maven") }
     }
 }
 
