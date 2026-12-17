@@ -34,7 +34,11 @@ class RoomServerRepository @Inject constructor(
                     endpoint = "${it.host}:${it.port}",
                     isOnline = null,
                     sshLatencyMs = null,
-                    cpuPercent = 0f
+                    cpuPercent = 0f,
+                    host = it.host,
+                    port = it.port,
+                    username = it.username,
+                    credentialAlias = it.credentialAlias
                 )
             }
         }

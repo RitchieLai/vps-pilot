@@ -1,0 +1,177 @@
+package com.vpspilot.feature.terminal
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vpspilot.core.model.ServerRepository
+import com.vpspilot.core.security.CredentialStore
+import com.vpspilot.core.ui.terminal.TerminalBuffer
+import com.vpspilot.core.ui.terminal.TerminalKey
+import com.vpspilot.core.ui.terminal.TerminalKeyComposer
+import com.vpspilot.data.ssh.CommandResult
+import com.vpspilot.data.ssh.ConnectResult
+import com.vpspilot.data.ssh.ShellSession
+import com.vpspilot.data.ssh.SshAuthMethod
+import com.vpspilot.data.ssh.SshClient
+import com.vpspilot.data.ssh.SshConnectionConfig
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/**
+ * SSH 终端 ViewModel。
+ *
+ * 把 [SshClient] 的 PTY 会话接到 UI 上：
+ * - 连接 → openShell → 收集字节流 → 喂给 TerminalBuffer
+ * - 用户输入 → ShellSession.write
+ * - 扩展键 → TerminalKeyComposer 组合修饰键
+ */
+@HiltViewModel
+class TerminalViewModel @Inject constructor(
+    private val ssh: SshClient,
+    private val serverRepository: ServerRepository,
+    private val credentialStore: CredentialStore
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(TerminalUiState())
+    val state: StateFlow<TerminalUiState> = _state.asStateFlow()
+
+    private var shell: ShellSession? = null
+    private var readJob: Job? = null
+
+    /**
+     * 连接并打开 PTY 会话。
+     *
+     * @param serverId 目标服务器 id
+     */
+    fun connect(serverId: Long) {
+        viewModelScope.launch {
+            _state.update {
+                it.copy(connecting = true, errorMessage = null, connectionStatus = "正在连接…")
+            }
+
+            try {
+                val server = serverRepository.observeServers().first()
+                    .firstOrNull { it.id == serverId }
+                    ?: run {
+                        _state.update {
+                            it.copy(connecting = false, errorMessage = "找不到服务器")
+                        }
+                        return@launch
+                    }
+
+                val secret = credentialStore.get(server.credentialAlias)
+                if (secret.isNullOrBlank()) {
+                    _state.update {
+                        it.copy(connecting = false, errorMessage = "无法取得凭据")
+                    }
+                    return@launch
+                }
+
+                val config = SshConnectionConfig(
+                    host = server.host,
+                    port = server.port,
+                    username = server.username,
+                    auth = SshAuthMethod.Password(password = secret),
+                    expectedHostKeyFingerprint = null
+                )
+
+                val result = ssh.connect(config)
+                if (result !is ConnectResult.Success) {
+                    _state.update {
+                        it.copy(connecting = false, errorMessage = "连接失败：$result")
+                    }
+                    return@launch
+                }
+
+                _state.update {
+                    it.copy(hostLabel = "${server.name} (${server.host})")
+                }
+
+                val session = ssh.openShell()
+                shell = session
+
+                _state.update {
+                    it.copy(connecting = false, connected = true, connectionStatus = "已连接")
+                }
+
+                // 开始读输出
+                readJob = viewModelScope.launch {
+                    session.output.collect { bytes ->
+                        withContext(Dispatchers.Main) {
+                            _state.value.buffer.feed(bytes)
+                            // 强制刷新（buffer 是可变对象，靠 state 变更触发重组）
+                            _state.update { it.copy() }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(connecting = false, errorMessage = e.message ?: "连接异常")
+                }
+            }
+        }
+    }
+
+    /** 处理 UI 事件 */
+    fun onEvent(event: TerminalEvent) {
+        when (event) {
+            is TerminalEvent.Input -> sendText(event.text)
+            is TerminalEvent.PressKey -> sendKey(event.key)
+            TerminalEvent.ToggleCtrl -> _state.update { it.copy(ctrlActive = !it.ctrlActive) }
+            TerminalEvent.ToggleAlt -> _state.update { it.copy(altActive = !it.altActive) }
+            TerminalEvent.ToggleExtraKeys ->
+                _state.update { it.copy(extraKeysVisible = !it.extraKeysVisible) }
+            is TerminalEvent.Resize -> {
+                viewModelScope.launch { runCatching { shell?.resize(event.cols, event.rows) } }
+            }
+            TerminalEvent.Disconnect -> disconnect()
+            TerminalEvent.Reconnect -> Unit   // 由调用方重新 connect
+        }
+    }
+
+    private fun sendText(text: String) {
+        val ctrl = _state.value.ctrlActive
+        val alt = _state.value.altActive
+        viewModelScope.launch {
+            text.forEach { ch ->
+                val bytes = TerminalKeyComposer.compose(ch, ctrl, alt)
+                runCatching { shell?.write(bytes) }
+            }
+            // 修饰键用后即消
+            if (ctrl || alt) _state.update { it.copy(ctrlActive = false, altActive = false) }
+        }
+    }
+
+    private fun sendKey(key: TerminalKey) {
+        val bytes = key.bytes ?: return
+        viewModelScope.launch {
+            runCatching { shell?.write(bytes) }
+        }
+    }
+
+    fun disconnect() {
+        readJob?.cancel()
+        viewModelScope.launch {
+            runCatching { shell?.close() }
+            shell = null
+            runCatching { ssh.disconnect() }
+            _state.update {
+                it.copy(connected = false, connectionStatus = "未连接")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        readJob?.cancel()
+        viewModelScope.launch { runCatching { shell?.close() } }
+    }
+}

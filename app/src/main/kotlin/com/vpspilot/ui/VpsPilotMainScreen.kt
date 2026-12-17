@@ -31,6 +31,7 @@ import com.vpspilot.feature.vpn.VpnViewModel
 import com.vpspilot.feature.history.HistoryScreen
 import com.vpspilot.feature.terminal.TerminalScreen
 import com.vpspilot.feature.terminal.TerminalUiState
+import com.vpspilot.feature.terminal.TerminalViewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.vpspilot.feature.dashboard.DashboardScreen
@@ -217,8 +218,9 @@ fun VpsPilotMainScreen(
             }
             // SSH 终端（二级页面）
             composable("terminal") {
-                val state by remember { mutableStateOf(TerminalUiState()) }
-                TerminalScreen(state = state)
+                val vm: TerminalViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                TerminalScreen(state = state, onEvent = vm::onEvent)
             }
         }
     }

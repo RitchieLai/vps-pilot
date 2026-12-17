@@ -131,7 +131,13 @@ data class ServerListItem(
     val isOnline: Boolean?,
     val sshLatencyMs: Int? = null,
     val cpuPercent: Float = 0f,
-    val groupName: String? = null
+    val groupName: String? = null,
+    /** 供 SSH 连接使用（不从 endpoint 反解析，避免 IPv6 歧义） */
+    val host: String = "",
+    val port: Int = 22,
+    val username: String = "",
+    /** Keystore 中凭据的别名 */
+    val credentialAlias: String = ""
 )
 
 /**
