@@ -31,10 +31,7 @@ class StageTimingListener : okhttp3.EventListener() {
     var redirectCount: Int = 0
         private set
 
-    /** 是否复用了连接（Warm Test 时可能为 true） */
-    @Volatile
-    var connectionReused: Boolean = false
-        private set
+    /** 是否复用了连接 —— 由 marks 推导（见下方 connectionReused 属性） */
 
     /** 是否走了代理 */
     @Volatile
@@ -91,7 +88,9 @@ class StageTimingListener : okhttp3.EventListener() {
     }
 
     public override fun connectionAcquired(call: okhttp3.Call, connection: okhttp3.Connection) {
-        connectionReused = connection.callCount() > 1
+        // okhttp3.Connection 没有 callCount() 方法（javap 核实）。
+        // 复用判定改为：本次 call 没有触发 dnsStart/connectStart 即视为复用已有连接。
+        // 该判定延后到 result() 中处理。
         mark("connAcquired")
     }
 
@@ -105,18 +104,28 @@ class StageTimingListener : okhttp3.EventListener() {
 
     public override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { mark("callEnd") }
 
-    /** 每次重定向都会触发 */
+    /**
+     * 每次重定向都会触发。
+     * 真实签名（javap 核实）：followUpDecision(Call, Response, Request)，返回 void。
+     */
     public override fun followUpDecision(
         call: okhttp3.Call,
-        response: okhttp3.Response?
-    ): okhttp3.Request? {
+        response: okhttp3.Response,
+        nextRequest: okhttp3.Request
+    ) {
         redirectCount++
-        return super.followUpDecision(call, response)
+        super.followUpDecision(call, response, nextRequest)
     }
 
     fun addResponseBytes(n: Long) {
         responseBytes += n
     }
+
+    /** 是否复用了连接（没有重新 DNS/建连即视为复用） */
+    val connectionReused: Boolean
+        get() = marks.containsKey("connAcquired") &&
+            !marks.containsKey("connectStart") &&
+            !marks.containsKey("dnsStart")
 
     /**
      * 提取分阶段耗时。
