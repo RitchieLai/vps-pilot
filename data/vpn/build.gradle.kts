@@ -47,9 +47,8 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
-    // Xray 内核：libv2ray.aar（AndroidLibXrayLite, LGPL-3.0）
-    // 通过 :libs:xray 模块引入——AGP 不允许 Library 直接依赖本地 .aar 文件
-    api(project(":libs:xray"))
+    // Xray 内核（AndroidLibXrayLite / LGPL-3.0），经本地 maven 仓库引入
+    api("com.vpspilot:libv2ray:26.12.11")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

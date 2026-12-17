@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.vpspilot</groupId>
+  <artifactId>libv2ray</artifactId>
+  <version>26.12.11</version>
+  <packaging>aar</packaging>
+  <name>Xray Core for Android (AndroidLibXrayLite)</name>
+  <description>Xray-core gomobile binding for Android. Upstream: 2dust/AndroidLibXrayLite</description>
+  <licenses>
+    <license>
+      <name>LGPL-3.0</name>
+      <url>https://www.gnu.org/licenses/lgpl-3.0.txt</url>
+    </license>
+  </licenses>
+</project>

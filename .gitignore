@@ -21,6 +21,9 @@ captures/
 # 第三方内核二进制（CI 构建时由 scripts/fetch-xray-aar.sh 下载，不入库）
 libs/*.aar
 libs/*.jar
+maven/**/*.aar
+maven/**/*.sha1
+maven/**/*.md5
 
 # 密钥与凭据（严禁提交）
 *.jks
