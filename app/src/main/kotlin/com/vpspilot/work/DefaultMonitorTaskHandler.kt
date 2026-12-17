@@ -1,9 +1,10 @@
-package com.vpspilot.data.db.work
+package com.vpspilot.work
 
 import com.vpspilot.core.model.CollectResult
 import com.vpspilot.core.model.ServerRepository
 import com.vpspilot.data.db.dao.ServerDao
 import com.vpspilot.data.db.entity.ServerMetricEntity
+import com.vpspilot.data.db.work.MonitorTaskHandler
 import com.vpspilot.data.ssh.collect.MetricsCollector
 import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
@@ -12,13 +13,15 @@ import javax.inject.Singleton
 /**
  * 周期监控的实际执行逻辑。
  *
- * 由 app 的 Hilt 容器注入给 [MonitorWorker]。
+ * 放在 app 层 —— 因为需要同时依赖 data:ssh（MetricsCollector）
+ * 与 data:db（ServerDao / MonitorTaskHandler），
+ * 若放在 data:db 会造成 data:db → data:ssh 的依赖。
  *
  * 职责：
- * 1. 对当前选中的服务器执行一次采集
+ * 1. 对当前服务器执行一次采集
  * 2. 把快照写入 server_metric 表
  *
- * ⚠️ 这是「只读采集 + 本地入库」，不做任何破坏性操作。
+ * ⚠️ 只读采集 + 本地入库，无破坏性操作。
  */
 @Singleton
 class DefaultMonitorTaskHandler @Inject constructor(
@@ -28,10 +31,7 @@ class DefaultMonitorTaskHandler @Inject constructor(
 ) : MonitorTaskHandler {
 
     override suspend fun runOnce() {
-        val servers = serverRepository.observeServersOnce()
-        if (servers.isEmpty()) return
-
-        // 只采集第一台（当前选中），避免一次任务打多台服务器
+        val servers = serverRepository.observeServers().firstOrNull() ?: return
         val target = servers.firstOrNull() ?: return
 
         val result = collector.collect()
@@ -60,9 +60,3 @@ class DefaultMonitorTaskHandler @Inject constructor(
         }
     }
 }
-
-/**
- * 一次性取服务器列表（供后台任务用，不走 Flow）。
- */
-private suspend fun ServerRepository.observeServersOnce(): List<com.vpspilot.core.model.ServerListItem> =
-    observeServers().firstOrNull() ?: emptyList()
