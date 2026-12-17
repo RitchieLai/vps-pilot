@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_title">SSH 终端</string>
+    <string name="terminal_connecting">正在连接…</string>
+    <string name="terminal_connected">已连接</string>
+    <string name="terminal_disconnected">未连接</string>
+    <string name="terminal_disconnect">断开</string>
+    <string name="terminal_reconnect">重连</string>
+</resources>

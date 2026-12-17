@@ -1,0 +1,134 @@
+package com.vpspilot.feature.terminal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vpspilot.core.ui.terminal.TerminalKey
+import com.vpspilot.core.ui.terminal.TerminalView
+import com.vpspilot.core.ui.terminal.TerminalExtraKeys
+import com.vpspilot.core.ui.component.ConnectionFailedState
+import com.vpspilot.core.ui.component.LoadingState
+
+/**
+ * SSH 终端页面。
+ *
+ * 布局（自上而下）：
+ * 1. 顶栏：主机名 + 连接状态 + 断开按钮
+ * 2. 终端显示区（TerminalView 渲染 ANSI）
+ * 3. 扩展键盘栏
+ * 4. 隐藏的输入框（承接系统软键盘输入）
+ */
+@Composable
+fun TerminalScreen(
+    modifier: Modifier = Modifier,
+    state: TerminalUiState = remember { TerminalUiState() },
+    onEvent: (TerminalEvent) -> Unit = {}
+) {
+    var inputText by remember { mutableStateOf("") }
+
+    Column(modifier = modifier.fillMaxSize().imePadding()) {
+        // ── 顶栏 ──
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = state.hostLabel.ifEmpty { "SSH 终端" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = state.connectionStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.connected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (state.connected) {
+                TextButton(onClick = { onEvent(TerminalEvent.Disconnect) }) {
+                    Text("断开")
+                }
+            } else if (state.errorMessage != null) {
+                TextButton(onClick = { onEvent(TerminalEvent.Reconnect) }) {
+                    Text("重连")
+                }
+            }
+        }
+
+        // ── 主区域 ──
+        Box(modifier = Modifier.weight(1f)) {
+            when {
+                state.connecting -> LoadingState(message = "正在连接…")
+
+                state.errorMessage != null && !state.connected ->
+                    ConnectionFailedState(
+                        description = state.errorMessage,
+                        onRetry = { onEvent(TerminalEvent.Reconnect) }
+                    )
+
+                else -> TerminalView(buffer = state.buffer)
+            }
+        }
+
+        // ── 扩展键盘 ──
+        if (state.extraKeysVisible) {
+            TerminalExtraKeys(
+                ctrlActive = state.ctrlActive,
+                altActive = state.altActive,
+                onKey = { key -> onEvent(TerminalEvent.PressKey(key)) },
+                onToggleCtrl = { onEvent(TerminalEvent.ToggleCtrl) },
+                onToggleAlt = { onEvent(TerminalEvent.ToggleAlt) }
+            )
+        }
+
+        // ── 隐藏输入框（承接软键盘） ──
+        // 用户通过系统键盘输入时，逐字符发到 PTY
+        BasicTextField(
+            value = inputText,
+            onValueChange = { newValue ->
+                // 只发送新增的字符
+                if (newValue.length > inputText.length) {
+                    onEvent(TerminalEvent.Input(newValue.substring(inputText.length)))
+                }
+                inputText = ""   // 立即清空（终端不回显输入缓冲）
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            singleLine = true
+        )
+    }
+}
