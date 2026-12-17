@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,7 +73,8 @@ fun VpnScreen(
     onToggleConnection: () -> Unit = {},
     onTestAll: () -> Unit = {},
     onAddNode: () -> Unit = {},
-    onImportNode: () -> Unit = {}
+    onImportNode: () -> Unit = {},
+    onOpenSubscriptions: () -> Unit = {}
 ) {
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
@@ -108,6 +110,13 @@ fun VpnScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenSubscriptions) {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudDownload,
+                            contentDescription = "订阅管理",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     IconButton(onClick = onImportNode) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,

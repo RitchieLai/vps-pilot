@@ -25,8 +25,45 @@ class VpnViewModel @Inject constructor(
     private val engine: VpnEngine,
     private val nodeRepository: NodeRepository,
     private val nodeDao: com.vpspilot.data.db.dao.NodeDao,
-    private val credentialStore: com.vpspilot.core.security.CredentialStore
+    private val credentialStore: com.vpspilot.core.security.CredentialStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
+
+    private val networkMonitor = com.vpspilot.data.vpn.network.NetworkMonitor(context)
+    private val reconnector = com.vpspilot.data.vpn.network.VpnReconnector(
+        engine = engine,
+        monitor = networkMonitor,
+        scope = viewModelScope
+    )
+
+    /** 网络切换提示（UI 可选展示） */
+    private val _networkMessage = MutableStateFlow<String?>(null)
+    val networkMessage: StateFlow<String?> = _networkMessage.asStateFlow()
+
+    init {
+        startNetworkReconnect()
+    }
+
+    /** 网络切换时自动重连（仅当已连接） */
+    private fun startNetworkReconnect() {
+        reconnector.start(
+            reconnect = {
+                val id = _connectedNodeId.value
+                if (id != null) {
+                    val node = nodeRepository.getNode(id)
+                    if (node != null) {
+                        engine.start(node, nodeRepository.credentialResolver())
+                    }
+                }
+            },
+            onReconnecting = { msg ->
+                _networkMessage.value = msg
+            },
+            onReconnected = {
+                _networkMessage.value = null
+            }
+        )
+    }
 
     private val _nodes = MutableStateFlow<List<NodeListItem>>(emptyList())
     val nodes: StateFlow<List<NodeListItem>> = _nodes.asStateFlow()
@@ -156,6 +193,101 @@ class VpnViewModel @Inject constructor(
                 if (it.id == nodeId) it.copy(latencyMs = result.latencyMs, isOnline = result.success)
                 else it
             }
+        }
+    }
+
+    // ── 订阅管理 ──
+
+    private val subscriptionFetcher = com.vpspilot.data.vpn.subscription.SubscriptionFetcher()
+
+    private val _subscriptions = MutableStateFlow<List<com.vpspilot.data.db.entity.SubscriptionEntity>>(emptyList())
+    val subscriptions: StateFlow<List<com.vpspilot.data.db.entity.SubscriptionEntity>> =
+        _subscriptions.asStateFlow()
+
+    private val _subscriptionUpdating = MutableStateFlow(false)
+    val subscriptionUpdating: StateFlow<Boolean> = _subscriptionUpdating.asStateFlow()
+
+    private val _subscriptionMessage = MutableStateFlow<String?>(null)
+    val subscriptionMessage: StateFlow<String?> = _subscriptionMessage.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            nodeDao.observeSubscriptions().collect { _subscriptions.value = it }
+        }
+    }
+
+    /**
+     * 添加订阅并立即拉取。
+     */
+    fun addSubscription(name: String, url: String) {
+        viewModelScope.launch {
+            val alias = "sub-${System.currentTimeMillis()}"
+            credentialStore.put(alias, url)
+
+            nodeDao.insertSubscription(
+                com.vpspilot.data.db.entity.SubscriptionEntity(
+                    name = name,
+                    urlAlias = alias,
+                    lastUpdated = 0L,
+                    enabled = true
+                )
+            )
+            _subscriptionMessage.value = "已添加，正在拉取…"
+            updateSubscriptionByName(alias)
+        }
+    }
+
+    /** 手动更新某个订阅 */
+    fun updateSubscription(id: Long) {
+        viewModelScope.launch {
+            val sub = _subscriptions.value.firstOrNull { it.id == id } ?: return@launch
+            _subscriptionUpdating.value = true
+            try {
+                val url = credentialStore.get(sub.urlAlias) ?: run {
+                    _subscriptionMessage.value = "无法取得订阅地址"
+                    return@launch
+                }
+                when (val r = subscriptionFetcher.fetch(url)) {
+                    is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Success -> {
+                        importNodes(r.nodes)
+                        nodeDao.updateSubscriptionTime(id, System.currentTimeMillis())
+                        _subscriptionMessage.value =
+                            "更新成功：${r.nodes.size} 个节点" +
+                                if (r.failedLines.isNotEmpty()) "（${r.failedLines.size} 条失败）" else ""
+                    }
+                    is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Failure -> {
+                        _subscriptionMessage.value = "更新失败：${r.reason}"
+                    }
+                }
+            } finally {
+                _subscriptionUpdating.value = false
+            }
+        }
+    }
+
+    /** 删除订阅 */
+    fun deleteSubscription(id: Long) {
+        viewModelScope.launch {
+            nodeDao.deleteSubscription(id)
+            _subscriptionMessage.value = "已删除"
+        }
+    }
+
+    private suspend fun updateSubscriptionByName(alias: String) {
+        _subscriptionUpdating.value = true
+        try {
+            val url = credentialStore.get(alias) ?: return
+            when (val r = subscriptionFetcher.fetch(url)) {
+                is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Success -> {
+                    importNodes(r.nodes)
+                    _subscriptionMessage.value = "拉取成功：${r.nodes.size} 个节点"
+                }
+                is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Failure -> {
+                    _subscriptionMessage.value = "拉取失败：${r.reason}"
+                }
+            }
+        } finally {
+            _subscriptionUpdating.value = false
         }
     }
 }

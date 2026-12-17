@@ -27,6 +27,7 @@ import com.vpspilot.feature.servers.ServersViewModel
 import com.vpspilot.feature.servers.ServerFormScreen
 import com.vpspilot.feature.vpn.NodeFormScreen
 import com.vpspilot.feature.vpn.NodeImportScreen
+import com.vpspilot.feature.vpn.SubscriptionScreen
 import com.vpspilot.feature.settings.SettingsViewModel
 import com.vpspilot.feature.vpn.VpnViewModel
 import com.vpspilot.feature.history.HistoryScreen
@@ -138,7 +139,8 @@ fun VpsPilotMainScreen(
                     onToggleConnection = vm::toggleConnection,
                     onTestAll = vm::testAll,
                     onAddNode = { navController.navigate("node_form") },
-                    onImportNode = { navController.navigate("node_import") }
+                    onImportNode = { navController.navigate("node_import") },
+                    onOpenSubscriptions = { navController.navigate("subscriptions") }
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {
@@ -201,6 +203,29 @@ fun VpsPilotMainScreen(
                         vm.saveServer(form)
                         navController.popBackStack()
                     }
+                )
+            }
+            // 订阅管理
+            composable("subscriptions") {
+                val vm: VpnViewModel = hiltViewModel()
+                val subs by vm.subscriptions.collectAsStateWithLifecycle()
+                val updating by vm.subscriptionUpdating.collectAsStateWithLifecycle()
+                val msg by vm.subscriptionMessage.collectAsStateWithLifecycle()
+                SubscriptionScreen(
+                    subscriptions = subs.map { s ->
+                        com.vpspilot.feature.vpn.SubscriptionUiItem(
+                            id = s.id,
+                            name = s.name,
+                            lastUpdated = s.lastUpdated,
+                            enabled = s.enabled
+                        )
+                    },
+                    isUpdating = updating,
+                    lastMessage = msg,
+                    onAdd = vm::addSubscription,
+                    onUpdate = vm::updateSubscription,
+                    onDelete = vm::deleteSubscription,
+                    onBack = { navController.popBackStack() }
                 )
             }
             // 节点导入（URI 粘贴）

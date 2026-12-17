@@ -200,6 +200,9 @@ interface NodeDao {
 
     @Query("DELETE FROM subscription WHERE id = :id")
     suspend fun deleteSubscription(id: Long)
+
+    @Query("UPDATE subscription SET lastUpdated = :now WHERE id = :id")
+    suspend fun updateSubscriptionTime(id: Long, now: Long)
 }
 
 /**
