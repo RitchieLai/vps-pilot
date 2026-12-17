@@ -337,12 +337,13 @@ fun LatencyRow(
         )
 
         // 条
+        val trackColor = MaterialTheme.colorScheme.surfaceVariant
         Canvas(
             modifier = Modifier.weight(0.5f).height(6.dp)
         ) {
             val r = size.height / 2f
             drawRoundRect(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = trackColor,
                 size = size,
                 cornerRadius = CornerRadius(r, r)
             )
