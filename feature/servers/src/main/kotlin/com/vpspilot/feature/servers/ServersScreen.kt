@@ -55,6 +55,7 @@ fun ServersScreen(
     servers: List<ServerListItem> = emptyList(),
     selectedId: Long? = null,
     isRefreshing: Boolean = false,
+    privacyMode: Boolean = false,
     onSelect: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
     onRefresh: () -> Unit = {}
@@ -204,7 +205,9 @@ private fun ServerCard(
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = server.endpoint,
+                        text = com.vpspilot.core.ui.util.IpMasking.maskHostPort(
+                            server.endpoint, privacyMode
+                        ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.Monospace
                         ),

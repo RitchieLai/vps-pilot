@@ -44,7 +44,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setLanguage(lang: String) {
-        viewModelScope.launch { repository.setLanguage(lang) }
+        viewModelScope.launch {
+            repository.setLanguage(lang)
+            // 同步应用到系统（AppCompatDelegate 支持返回 SYSTEM 时清除覆盖）
+            runCatching {
+                val locales = when (lang) {
+                    "SYSTEM" -> androidx.core.os.LocaleListCompat.getEmptyLocaleList()
+                    "zh-CN" -> androidx.core.os.LocaleListCompat.forLanguageTags("zh-CN")
+                    "en" -> androidx.core.os.LocaleListCompat.forLanguageTags("en")
+                    else -> androidx.core.os.LocaleListCompat.getEmptyLocaleList()
+                }
+                androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(locales)
+            }
+        }
     }
 
     fun setMonitorInterval(minutes: Int) {

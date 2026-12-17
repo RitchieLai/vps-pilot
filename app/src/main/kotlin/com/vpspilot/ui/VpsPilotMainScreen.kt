@@ -117,10 +117,13 @@ fun VpsPilotMainScreen(
                 val servers by vm.servers.collectAsStateWithLifecycle()
                 val selected by vm.selectedId.collectAsStateWithLifecycle()
                 val refreshing by vm.isRefreshing.collectAsStateWithLifecycle()
+                val svm: SettingsViewModel = hiltViewModel()
+                val settings by svm.settings.collectAsStateWithLifecycle()
                 ServersScreen(
                     servers = servers,
                     selectedId = selected,
                     isRefreshing = refreshing,
+                    privacyMode = settings.privacyMode,
                     onSelect = vm::select,
                     onAdd = { navController.navigate("server_form") },
                     onRefresh = vm::refresh

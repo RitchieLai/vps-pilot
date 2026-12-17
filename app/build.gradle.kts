@@ -102,6 +102,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.appcompat)
     implementation(project(":core:design"))
     implementation(project(":core:ui"))
     implementation(project(":core:common"))

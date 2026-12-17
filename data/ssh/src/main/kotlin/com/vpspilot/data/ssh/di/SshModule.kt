@@ -4,7 +4,7 @@ import com.vpspilot.data.ssh.JschSshClient
 import com.vpspilot.data.ssh.SshClient
 import com.vpspilot.data.ssh.SshHostKeyVerifier
 import com.vpspilot.data.ssh.security.DefaultHostKeyVerifier
-import com.vpspilot.data.ssh.security.InMemoryHostKeyStore
+import com.vpspilot.data.ssh.security.PrefsHostKeyStore
 import com.vpspilot.data.ssh.security.HostKeyStore
 import dagger.Module
 import dagger.Provides
@@ -32,7 +32,9 @@ object SshModule {
 
     @Provides
     @Singleton
-    fun provideHostKeyStore(): HostKeyStore = InMemoryHostKeyStore()
+    fun provideHostKeyStore(
+        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
+    ): HostKeyStore = PrefsHostKeyStore(context)
 
     @Provides
     @Singleton

@@ -1,9 +1,9 @@
 package com.vpspilot
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,9 +18,12 @@ import dagger.hilt.android.AndroidEntryPoint
  * 唯一 Activity。
  *
  * 采用单 Activity + Compose Navigation 架构。
+ *
+ * 继承 AppCompatActivity 以使用 AppCompatDelegate.setApplicationLocales()
+ * 实现应用内语言切换（不依赖系统语言设置）。
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -34,9 +37,6 @@ class MainActivity : ComponentActivity() {
 
 /**
  * 应用根 Composable。
- *
- * 阶段一：Debug 构建注入演示数据以展示完整 UI；
- * Release 构建不注入任何演示数据（走空状态）。
  */
 @Composable
 private fun VpsPilotApp() {
