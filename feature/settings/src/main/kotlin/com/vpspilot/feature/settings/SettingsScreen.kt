@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,9 +50,19 @@ fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.DARK,
     biometricEnabled: Boolean = false,
     notificationsEnabled: Boolean = true,
+    cpuThreshold: Int = 90,
+    memThreshold: Int = 90,
+    diskThreshold: Int = 90,
+    retentionDays: Int = 30,
+    privacyMode: Boolean = false,
     onThemeChange: (ThemeMode) -> Unit = {},
     onBiometricToggle: (Boolean) -> Unit = {},
     onNotificationsToggle: (Boolean) -> Unit = {},
+    onCpuThresholdChange: (Int) -> Unit = {},
+    onMemThresholdChange: (Int) -> Unit = {},
+    onDiskThresholdChange: (Int) -> Unit = {},
+    onRetentionDaysChange: (Int) -> Unit = {},
+    onPrivacyModeChange: (Boolean) -> Unit = {},
     onOpenLanguage: () -> Unit = {},
     onOpenSecurity: () -> Unit = {},
     onOpenAbout: () -> Unit = {}
@@ -115,6 +126,54 @@ fun SettingsScreen(
                         subtitle = "服务器离线、资源过高、延迟劣化时提醒",
                         checked = notificationsEnabled,
                         onCheckedChange = onNotificationsToggle
+                    )
+                }
+            }
+        }
+
+        // 告警阈值
+        item {
+            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+                Column {
+                    SectionTitle("告警阈值")
+                    ThresholdSlider(
+                        label = "CPU 使用率",
+                        value = cpuThreshold,
+                        onValueChange = onCpuThresholdChange
+                    )
+                    ThresholdSlider(
+                        label = "内存使用率",
+                        value = memThreshold,
+                        onValueChange = onMemThresholdChange
+                    )
+                    ThresholdSlider(
+                        label = "磁盘使用率",
+                        value = diskThreshold,
+                        onValueChange = onDiskThresholdChange
+                    )
+                }
+            }
+        }
+
+        // 数据
+        item {
+            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+                Column {
+                    SectionTitle("数据")
+                    ThresholdSlider(
+                        label = "历史数据保留（天）",
+                        value = retentionDays,
+                        minValue = 7,
+                        maxValue = 365,
+                        unit = "天",
+                        onValueChange = onRetentionDaysChange
+                    )
+                    SettingSwitchRow(
+                        icon = Icons.Outlined.Security,
+                        title = "隐私模式",
+                        subtitle = "隐藏 IP 与节点地址的末段显示",
+                        checked = privacyMode,
+                        onCheckedChange = onPrivacyModeChange
                     )
                 }
             }
@@ -270,5 +329,44 @@ private fun SettingSwitchRow(
             }
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/**
+ * 阈值滑块（CPU/内存/磁盘百分比、保留天数）。
+ *
+ * 用 Slider 让用户拖动调整，数值实时显示在右侧。
+ */
+@Composable
+private fun ThresholdSlider(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    minValue: Int = 50,
+    maxValue: Int = 100,
+    unit: String = "%"
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "$value$unit",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt()) },
+            valueRange = minValue.toFloat()..maxValue.toFloat(),
+            steps = if (maxValue - minValue > 100) 0 else (maxValue - minValue - 1).coerceAtLeast(0)
+        )
     }
 }

@@ -148,7 +148,17 @@ fun VpsPilotMainScreen(
                     notificationsEnabled = settings.notificationsEnabled,
                     onThemeChange = vm::setTheme,
                     onBiometricToggle = vm::setBiometric,
-                    onNotificationsToggle = { /* 通知总开关：DataStore 暂无对应键 */ }
+                    onNotificationsToggle = vm::setNotifications,
+                    onCpuThresholdChange = vm::setCpuThreshold,
+                    onMemThresholdChange = vm::setMemoryThreshold,
+                    onDiskThresholdChange = vm::setDiskThreshold,
+                    onRetentionDaysChange = vm::setRetentionDays,
+                    onPrivacyModeChange = vm::setPrivacyMode,
+                    cpuThreshold = settings.cpuAlertThreshold,
+                    memThreshold = settings.memoryAlertThreshold,
+                    diskThreshold = settings.diskAlertThreshold,
+                    retentionDays = settings.retentionDays,
+                    privacyMode = settings.privacyMode
                 )
             }
             // 服务器添加表单

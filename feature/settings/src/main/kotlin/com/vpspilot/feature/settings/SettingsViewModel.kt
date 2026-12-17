@@ -39,6 +39,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setBiometricEnabled(enabled) }
     }
 
+    fun setNotifications(enabled: Boolean) {
+        viewModelScope.launch { repository.setNotificationsEnabled(enabled) }
+    }
+
     fun setMonitorInterval(minutes: Int) {
         viewModelScope.launch { repository.setMonitorInterval(minutes) }
     }
