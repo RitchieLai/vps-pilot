@@ -40,6 +40,17 @@
             </intent-filter>
         </activity>
 
+        <!-- VPN 引擎服务（VpnService 子类） -->
+        <service
+            android:name="com.vpspilot.data.vpn.service.VpsPilotVpnService"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

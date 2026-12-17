@@ -116,21 +116,4 @@ data class ProxyNode(
         get() = protocol == NodeProtocol.HYSTERIA2
 }
 
-/** VPN 连接状态 */
-sealed interface VpnState {
-    /** 未连接 */
-    data object Disconnected : VpnState
-
-    /** 正在连接 */
-    data class Connecting(val nodeId: Long, val nodeName: String) : VpnState
-
-    /** 已连接 */
-    data class Connected(
-        val nodeId: Long,
-        val nodeName: String,
-        val connectedSince: Long
-    ) : VpnState
-
-    /** 发生错误 */
-    data class Error(val message: String, val cause: Throwable? = null) : VpnState
-}
+// VpnState 已移至 VpnEngine.kt（完整 7 态状态机）
