@@ -66,25 +66,26 @@ class JschSshClient(
                 newSession.setServerAliveCountMax(3)
 
                 // ── 主机密钥校验 ──
-                // 用自定义 HostKeyRepository：捕获实际指纹，交 verifier 判定
+                // 用自定义 HostKeyRepository：捕获实际指纹，后续交 verifier 判定。
+                // 注意：check() 必须先返回 OK，JSch 才会继续握手；
+                // 真正的拦截在 connect() 之后由 verifier 完成（不匹配则 disconnect）。
                 var capturedFingerprint: String? = null
                 var capturedKeyType: String? = null
-                var permissive = false
 
                 newSession.hostKeyRepository = object : com.jcraft.jsch.HostKeyRepository {
                     override fun check(host: String, key: ByteArray): Int {
-                        val fp = sha256Hex(key)
-                        capturedFingerprint = fp
+                        capturedFingerprint = sha256Hex(key)
                         capturedKeyType = keyTypeName(key)
-                        // 先接受，随后由 verifier 复核（见下）
+                        // 先放行握手，随后立即以 verifier 结果为准
                         return com.jcraft.jsch.HostKeyRepository.OK
                     }
 
-                    override fun get(host: String): com.jcraft.jsch.HostKey? = null
-                    override fun add(host: com.jcraft.jsch.HostKey) {}
+                    override fun add(hostkey: com.jcraft.jsch.HostKey, ui: com.jcraft.jsch.UserInfo?) {}
                     override fun remove(host: String, type: String) {}
                     override fun remove(host: String, type: String, key: ByteArray) {}
-                    override fun getHostKeyAlias(host: String): String = host
+                    override fun getKnownHostsRepositoryID(): String = "vps-pilot-memory"
+                    override fun getHostKey(): Array<com.jcraft.jsch.HostKey> = emptyArray()
+                    override fun getHostKey(host: String, type: String): Array<com.jcraft.jsch.HostKey> = emptyArray()
                 }
 
                 newSession.connect(config.connectTimeoutSec * 1000)
