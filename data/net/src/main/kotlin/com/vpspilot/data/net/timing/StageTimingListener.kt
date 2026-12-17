@@ -106,15 +106,16 @@ class StageTimingListener : okhttp3.EventListener() {
 
     /**
      * 每次重定向都会触发。
-     * 真实签名（javap 核实）：followUpDecision(Call, Response, Request)，返回 void。
+     * 真实签名（编译器提示）：followUpDecision(Call, Response, Request?)，返回 void。
+     * 注意第三个参数可为空。
      */
     public override fun followUpDecision(
         call: okhttp3.Call,
-        response: okhttp3.Response,
-        nextRequest: okhttp3.Request
+        networkResponse: okhttp3.Response,
+        nextRequest: okhttp3.Request?
     ) {
         redirectCount++
-        super.followUpDecision(call, response, nextRequest)
+        super.followUpDecision(call, networkResponse, nextRequest)
     }
 
     fun addResponseBytes(n: Long) {
