@@ -43,6 +43,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setNotificationsEnabled(enabled) }
     }
 
+    fun setLanguage(lang: String) {
+        viewModelScope.launch { repository.setLanguage(lang) }
+    }
+
     fun setMonitorInterval(minutes: Int) {
         viewModelScope.launch { repository.setMonitorInterval(minutes) }
     }

@@ -37,6 +37,9 @@ import com.vpspilot.feature.dashboard.DashboardScreen
 import com.vpspilot.feature.nettest.NetTestScreen
 import com.vpspilot.feature.servers.ServersScreen
 import com.vpspilot.feature.settings.SettingsScreen
+import com.vpspilot.feature.settings.LanguageScreen
+import com.vpspilot.feature.settings.SecurityScreen
+import com.vpspilot.feature.settings.AboutScreen
 import com.vpspilot.feature.vpn.VpnScreen
 import com.vpspilot.navigation.TopLevelDestination
 
@@ -158,7 +161,32 @@ fun VpsPilotMainScreen(
                     memThreshold = settings.memoryAlertThreshold,
                     diskThreshold = settings.diskAlertThreshold,
                     retentionDays = settings.retentionDays,
-                    privacyMode = settings.privacyMode
+                    privacyMode = settings.privacyMode,
+                    onOpenLanguage = { navController.navigate("language") },
+                    onOpenSecurity = { navController.navigate("security") },
+                    onOpenAbout = { navController.navigate("about") }
+                )
+            }
+            // 语言设置
+            composable("language") {
+                val vm: SettingsViewModel = hiltViewModel()
+                val settings by vm.settings.collectAsStateWithLifecycle()
+                LanguageScreen(
+                    current = settings.language,
+                    onSelect = { vm.setLanguage(it); navController.popBackStack() },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            // 安全中心
+            composable("security") {
+                SecurityScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            // 关于
+            composable("about") {
+                AboutScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
             // 服务器添加表单
