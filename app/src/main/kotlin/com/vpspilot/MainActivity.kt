@@ -11,8 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.vpspilot.core.design.theme.ThemeMode
 import com.vpspilot.core.design.theme.VpsPilotTheme
-import com.vpspilot.ui.DebugDemoDataProvider
-import com.vpspilot.ui.ReleaseDemoDataProvider
 import com.vpspilot.ui.VpsPilotMainScreen
 import dagger.hilt.android.AndroidEntryPoint
 
