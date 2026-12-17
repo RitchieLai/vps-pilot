@@ -83,6 +83,8 @@ dependencies {
     implementation(project(":feature:vpn"))
     implementation(project(":feature:nettest"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:terminal"))
+    implementation(project(":feature:history"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

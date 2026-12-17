@@ -10,6 +10,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -18,7 +19,17 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.vpspilot.feature.dashboard.DashboardViewModel
+import com.vpspilot.feature.servers.ServersViewModel
+import com.vpspilot.feature.vpn.VpnViewModel
+import com.vpspilot.feature.history.HistoryScreen
+import com.vpspilot.feature.terminal.TerminalScreen
+import com.vpspilot.feature.terminal.TerminalUiState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.vpspilot.feature.dashboard.DashboardScreen
 import com.vpspilot.feature.nettest.NetTestScreen
 import com.vpspilot.feature.servers.ServersScreen
@@ -31,13 +42,11 @@ import com.vpspilot.navigation.TopLevelDestination
  *
  * 五个目的地：首页 / 服务器 / VPN / 测速 / 我的。
  *
- * @param demo 演示数据提供者。Debug 构建传 [DebugDemoDataProvider]，
- *             Release 传 [ReleaseDemoDataProvider]（返回空数据）。
+ * 各页面通过 hiltViewModel() 获取真实 ViewModel。
  */
 @Composable
 fun VpsPilotMainScreen(
-    modifier: Modifier = Modifier,
-    demo: DemoDataProvider = ReleaseDemoDataProvider
+    modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -90,13 +99,36 @@ fun VpsPilotMainScreen(
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
-                DashboardScreen(state = demo.dashboardState() ?: defaultEmptyDashboard())
+                val vm: DashboardViewModel = hiltViewModel()
+                val state by vm.state.collectAsStateWithLifecycle()
+                DashboardScreen(state = state, onEvent = vm::onEvent)
             }
             composable(TopLevelDestination.SERVERS.route) {
-                ServersScreen(servers = demo.servers())
+                val vm: ServersViewModel = hiltViewModel()
+                val servers by vm.servers.collectAsStateWithLifecycle()
+                val selected by vm.selectedId.collectAsStateWithLifecycle()
+                val refreshing by vm.isRefreshing.collectAsStateWithLifecycle()
+                ServersScreen(
+                    servers = servers,
+                    selectedId = selected,
+                    isRefreshing = refreshing,
+                    onSelect = vm::select,
+                    onRefresh = vm::refresh
+                )
             }
             composable(TopLevelDestination.VPN.route) {
-                VpnScreen(nodes = demo.nodes())
+                val vm: VpnViewModel = hiltViewModel()
+                val nodes by vm.nodes.collectAsStateWithLifecycle()
+                val vpnState by vm.vpnState.collectAsStateWithLifecycle()
+                val testing by vm.isTestingAll.collectAsStateWithLifecycle()
+                VpnScreen(
+                    nodes = nodes,
+                    isConnected = vpnState is com.vpspilot.core.model.VpnState.Connected,
+                    isTestingAll = testing,
+                    onSelectNode = vm::selectNode,
+                    onToggleConnection = vm::toggleConnection,
+                    onTestAll = vm::testAll
+                )
             }
             composable(TopLevelDestination.NETTEST.route) {
                 NetTestScreen()
@@ -104,11 +136,15 @@ fun VpsPilotMainScreen(
             composable(TopLevelDestination.SETTINGS.route) {
                 SettingsScreen()
             }
+            // 历史数据（二级页面）
+            composable("history") {
+                HistoryScreen()
+            }
+            // SSH 终端（二级页面）
+            composable("terminal") {
+                val state by remember { mutableStateOf(TerminalUiState()) }
+                TerminalScreen(state = state)
+            }
         }
     }
 }
-
-/** Release 或无数据时的首页默认状态（显示空态） */
-@Composable
-private fun defaultEmptyDashboard(): com.vpspilot.feature.dashboard.DashboardUiState =
-    remember { com.vpspilot.feature.dashboard.DashboardUiState() }

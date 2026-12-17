@@ -47,10 +47,8 @@ private fun VpsPilotApp() {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            // 仅 Debug 构建注入演示数据；Release 走空状态
-            val demoProvider = if (BuildConfig.DEBUG) DebugDemoDataProvider
-            else ReleaseDemoDataProvider
-            VpsPilotMainScreen(demo = demoProvider)
+            // 各页面通过 hiltViewModel() 获取真实 ViewModel
+            VpsPilotMainScreen()
         }
     }
 }
