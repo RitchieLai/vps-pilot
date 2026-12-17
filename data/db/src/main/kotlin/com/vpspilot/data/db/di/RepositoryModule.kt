@@ -24,4 +24,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNodeRepository(impl: RoomNodeRepository): NodeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMonitorTaskHandler(
+        impl: com.vpspilot.data.db.work.DefaultMonitorTaskHandler
+    ): com.vpspilot.data.db.work.MonitorTaskHandler
 }

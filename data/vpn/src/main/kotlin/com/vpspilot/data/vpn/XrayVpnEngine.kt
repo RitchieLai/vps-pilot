@@ -11,6 +11,7 @@ import com.vpspilot.core.model.VpnHealth
 import com.vpspilot.core.model.VpnState
 import com.vpspilot.core.model.VpnTraffic
 import com.vpspilot.data.vpn.config.XrayConfigBuilder
+import com.vpspilot.data.vpn.util.SecureConfigFile
 import com.vpspilot.data.vpn.service.VpsPilotVpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,8 +88,8 @@ class XrayVpnEngine(
             )
 
             val cfgFile = File(configDir, "xray_active.json")
-            cfgFile.parentFile?.mkdirs()
-            cfgFile.writeText(configJson)
+            // 安全写好：0600 权限，内容含凭据不能明文长期驻留
+            SecureConfigFile.write(cfgFile, configJson)
             currentConfigPath = cfgFile.absolutePath
 
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)
@@ -144,6 +145,9 @@ class XrayVpnEngine(
         runCatching { controller?.stopLoop() }
         controller = null
         running = false
+        // ⚠️ 安全：停止后立即删除含凭据的配置文件
+        currentConfigPath?.let { SecureConfigFile.delete(File(it)) }
+        currentConfigPath = null
         _health.value = VpnHealth()
         _state.value = VpnState.Disconnected
     }
@@ -181,8 +185,8 @@ class XrayVpnEngine(
                 DELAY_TEST_URL
             )
 
-            // 清理临时配置（含凭据，必须删掉）
-            testFile.delete()
+            // 清理临时配置（含凭据，必须安全删除）
+            SecureConfigFile.delete(testFile)
 
             if (delayMs >= 0) {
                 NodeLatencyResult(

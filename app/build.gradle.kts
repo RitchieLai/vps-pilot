@@ -6,9 +6,40 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+/**
+ * Release 签名配置。
+ *
+ * 优先从环境变量读取（CI 用 Secrets 注入）：
+ *   VPSPILOT_KEYSTORE_PATH / VPSPILOT_KEYSTORE_PASSWORD
+ *   VPSPILOT_KEY_ALIAS / VPSPILOT_KEY_PASSWORD
+ *
+ * 若未配置，release 产物为「未签名」状态（可构建，不能直接安装）。
+ * **密钥永不进版本库。**
+ */
+val releaseKeystorePath: String? = System.getenv("VPSPILOT_KEYSTORE_PATH")
+val releaseKeyAlias: String? = System.getenv("VPSPILOT_KEY_ALIAS")
+val releaseKeystorePassword: String? = System.getenv("VPSPILOT_KEYSTORE_PASSWORD")
+val releaseKeyPassword: String? = System.getenv("VPSPILOT_KEY_PASSWORD")
+
+val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeystorePassword.isNullOrBlank() &&
+    File(releaseKeystorePath).exists()
+
 android {
     namespace = "com.vpspilot"
     compileSdk = 36
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = File(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.vpspilot"
@@ -36,6 +67,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // 有环境变量才签名；否则产出未签名 APK
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
