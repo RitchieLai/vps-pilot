@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">历史数据</string>
+    <string name="history_empty_title">暂无历史数据</string>
+    <string name="history_empty_desc">该时间段内还没有采集到数据。</string>
+</resources>
