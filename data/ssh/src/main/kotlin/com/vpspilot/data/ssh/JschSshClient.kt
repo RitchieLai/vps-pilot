@@ -183,12 +183,18 @@ class JschSshClient(
             }
         }
 
-    override suspend fun openShell(termType: String, columns: Int, rows: Int): ShellSession {
-        TODO("阶段 7：PTY 终端会话")
+    override suspend fun openShell(
+        termType: String,
+        columns: Int,
+        rows: Int
+    ): ShellSession = withContext(Dispatchers.IO) {
+        val s = session ?: throw IllegalStateException("未连接 SSH")
+        JschShellSession(s, termType, columns, rows)
     }
 
-    override suspend fun openSftp(): SftpSession {
-        TODO("阶段 7：SFTP 会话")
+    override suspend fun openSftp(): SftpSession = withContext(Dispatchers.IO) {
+        val s = session ?: throw IllegalStateException("未连接 SSH")
+        JschSftpSession(s)
     }
 
     override suspend fun sendKeepAlive() {
