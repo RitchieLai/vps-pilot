@@ -26,6 +26,7 @@ import com.vpspilot.feature.dashboard.DashboardViewModel
 import com.vpspilot.feature.servers.ServersViewModel
 import com.vpspilot.feature.servers.ServerFormScreen
 import com.vpspilot.feature.vpn.NodeFormScreen
+import com.vpspilot.feature.vpn.NodeImportScreen
 import com.vpspilot.feature.settings.SettingsViewModel
 import com.vpspilot.feature.vpn.VpnViewModel
 import com.vpspilot.feature.history.HistoryScreen
@@ -136,7 +137,8 @@ fun VpsPilotMainScreen(
                     onSelectNode = vm::selectNode,
                     onToggleConnection = vm::toggleConnection,
                     onTestAll = vm::testAll,
-                    onAddNode = { navController.navigate("node_form") }
+                    onAddNode = { navController.navigate("node_form") },
+                    onImportNode = { navController.navigate("node_import") }
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {
@@ -197,6 +199,17 @@ fun VpsPilotMainScreen(
                     onCancel = { navController.popBackStack() },
                     onSave = { form ->
                         vm.saveServer(form)
+                        navController.popBackStack()
+                    }
+                )
+            }
+            // 节点导入（URI 粘贴）
+            composable("node_import") {
+                val vm: VpnViewModel = hiltViewModel()
+                NodeImportScreen(
+                    onCancel = { navController.popBackStack() },
+                    onImport = { nodes ->
+                        vm.importNodes(nodes)
                         navController.popBackStack()
                     }
                 )

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
@@ -70,7 +71,8 @@ fun VpnScreen(
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
     onTestAll: () -> Unit = {},
-    onAddNode: () -> Unit = {}
+    onAddNode: () -> Unit = {},
+    onImportNode: () -> Unit = {}
 ) {
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
@@ -105,7 +107,15 @@ fun VpnScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                IconButton(onClick = onTestAll, enabled = !isTestingAll) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onImportNode) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentPaste,
+                            contentDescription = "导入节点",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onTestAll, enabled = !isTestingAll) {
                     if (isTestingAll) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
@@ -118,6 +128,7 @@ fun VpnScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
                 }
             }
 

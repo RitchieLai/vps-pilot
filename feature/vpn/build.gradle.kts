@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:security"))
     implementation(project(":data:db"))
+    implementation(project(":data:vpn"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

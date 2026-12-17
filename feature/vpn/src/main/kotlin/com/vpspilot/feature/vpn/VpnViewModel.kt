@@ -50,11 +50,41 @@ class VpnViewModel @Inject constructor(
     }
 
     /**
-     * 保存节点（新增或更新）。
+     * 批量导入已解析的节点 URI。
      *
-     * UUID / 密码走 CredentialStore 加密存储，
-     * 数据库只存 credential_alias。
+     * 把 ParsedNodeUri 转成 NodeEntity 后落库：
+     * 凭据走 CredentialStore，DB 只存 credential_alias。
      */
+    fun importNodes(nodes: List<com.vpspilot.data.vpn.imports.ParsedNodeUri>) {
+        viewModelScope.launch {
+            nodes.forEach { n ->
+                try {
+                    val alias = "node-${n.server}-${n.port}-${n.name}"
+                    credentialStore.put(alias, n.credential)
+
+                    val entity = com.vpspilot.data.db.entity.NodeEntity(
+                        name = n.name,
+                        protocol = n.protocol.name,
+                        transport = n.transport.name,
+                        security = n.security.name,
+                        server = n.server,
+                        port = n.port,
+                        credentialAlias = alias,
+                        sni = n.sni.ifBlank { null },
+                        realityPublicKey = n.realityPublicKey.ifBlank { null },
+                        realityShortId = n.realityShortId.ifBlank { null },
+                        realityFingerprint = n.realityFingerprint.ifBlank { "chrome" },
+                        wsPath = n.wsPath.ifBlank { null },
+                        wsHost = n.wsHost.ifBlank { null }
+                    )
+                    nodeDao.insert(entity)
+                } catch (e: Exception) {
+                    // 单条失败不阻断其余
+                }
+            }
+        }
+    }
+
     fun saveNode(form: NodeForm) {
         viewModelScope.launch {
             try {
