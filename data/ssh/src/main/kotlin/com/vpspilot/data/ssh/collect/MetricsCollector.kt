@@ -24,7 +24,7 @@ import com.vpspilot.data.ssh.parse.ProcParser
  * - 网卡变化、计数器归零（服务器重启）都能正确处理
  * - 复用 SSH 连接，不每次重连
  */
-class MetricsCollector(
+class MetricsCollector @javax.inject.Inject constructor(
     private val ssh: SshClient
 ) {
 

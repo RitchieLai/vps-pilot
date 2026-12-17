@@ -3,6 +3,7 @@ package com.vpspilot.feature.servers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.ServerListItem
+import com.vpspilot.core.model.ServerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,10 +50,3 @@ class ServersViewModel @Inject constructor(
     }
 }
 
-/**
- * 服务器仓库（简化版，供 ViewModel 用）。
- */
-interface ServerRepository {
-    fun observeServers(): kotlinx.coroutines.flow.Flow<List<ServerListItem>>
-    suspend fun refreshAll()
-}

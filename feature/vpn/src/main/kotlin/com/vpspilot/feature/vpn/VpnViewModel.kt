@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.NodeCredentialResolver
 import com.vpspilot.core.model.NodeLatencyResult
 import com.vpspilot.core.model.NodeListItem
+import com.vpspilot.core.model.NodeRepository
 import com.vpspilot.core.model.ProxyNode
 import com.vpspilot.core.model.VpnEngine
 import com.vpspilot.core.model.VpnState
@@ -88,12 +89,3 @@ class VpnViewModel @Inject constructor(
     }
 }
 
-/**
- * 节点仓库（供 ViewModel 使用）。
- */
-interface NodeRepository {
-    fun observeNodes(): kotlinx.coroutines.flow.Flow<List<NodeListItem>>
-    suspend fun allNodes(): List<ProxyNode>
-    suspend fun getNode(id: Long): ProxyNode?
-    fun credentialResolver(): NodeCredentialResolver
-}
