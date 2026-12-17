@@ -26,8 +26,9 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG && StartupReport.showPrevious(this)) return
+        enableEdgeToEdge()
 
         setContent {
             VpsPilotApp()
@@ -40,7 +41,7 @@ class MainActivity : AppCompatActivity() {
  */
 @Composable
 private fun VpsPilotApp() {
-    VpsPilotTheme(themeMode = ThemeMode.DARK) {
+    VpsPilotTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

@@ -289,3 +289,4 @@ OK (17 tests)
 Kotlin 2.2.20 与 JUnit 4.13.2 单独运行 79 项全部通过。覆盖 CollectScriptTest、BackoffAndPacingTest、ProcParserTest、VpnStateTest、XrayConfigBuilderTest、TestStatisticsTest、WebsiteTimingTest、ErrorClassifierTest。Linux /bin/sh 实跑两种采集脚本。独立回环 Paramiko 服务切换主机密钥，JSch 2.28.9 三次连接仅已确认的匹配主机收到密码认证。JVM 隔离编译时对 Android 日志、生命周期、注入注解和系统服务使用替身。Xray AAR 与仓库固定 SHA-256 相符，仅校验接口。敏感信息检查脚本通过。
 
 Gradle 8.14.3 assembleDebug 在解析 com.android.application 8.13.0 时失败。未完成 Android 构建、Compose、Hilt、Room、真机或远程出口测试。未访问个人服务器。
+启动测试 · Robolectric API 35 首次渲染测试通过。待真机验证，摘要仅适用于捕获到的 JVM 异常。

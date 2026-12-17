@@ -12,6 +12,10 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = VpsPilotApplication::class)
 class StartupTest {
+    @Test fun excludesExceptionMessages() {
+        val trace = StartupReport.summary(IllegalStateException("private-data", Exception("private-data")))
+        check(!trace.contains("private-data") && trace.contains("IllegalStateException"))
+    }
     @Test fun launchDashboard() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup()
         repeat(15) {
