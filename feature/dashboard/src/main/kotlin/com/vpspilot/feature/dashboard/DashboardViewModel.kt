@@ -15,6 +15,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.vpspilot.data.ssh.sshConfig
+import com.vpspilot.data.ssh.ConnectResult
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 
 /**
  * 首页 ViewModel。
@@ -27,73 +35,70 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    private val collector: MetricsCollector
+    private val ssh: com.vpspilot.data.ssh.SshClient,
+    private val servers: com.vpspilot.core.model.ServerRepository,
+    private val credentials: com.vpspilot.core.security.CredentialStore
 ) : ViewModel() {
-
+    private val collector = MetricsCollector(ssh)
     private val _state = MutableStateFlow(DashboardUiState())
-    val state: StateFlow<DashboardUiState> = _state.asStateFlow()
+    val state = _state.asStateFlow()
+    private val selected = MutableStateFlow<Long?>(null)
+    private val revision = MutableStateFlow(0L)
+    private var interval = RefreshInterval.DEFAULT
 
-    init {
-        refresh()
-    }
-
-    /** 处理 UI 事件 */
     fun onEvent(event: DashboardEvent) {
         when (event) {
-            DashboardEvent.Refresh -> refresh()
-            is DashboardEvent.SelectServer -> {
-                _state.update { it.copy(isSwitchingServer = true) }
-                collector.reset()
-                refresh()
-            }
-            is DashboardEvent.ToggleServerMenu ->
-                _state.update { it.copy(isServerMenuExpanded = event.expanded) }
-            DashboardEvent.ToggleVpnConnection -> Unit   // 由 VPN 模块接管
-            DashboardEvent.RetestSites -> Unit            // 由测速模块接管
+            DashboardEvent.Refresh -> revision.update { it + 1 }
+            is DashboardEvent.SelectServer -> selected.value = event.serverId
+            is DashboardEvent.ToggleServerMenu -> _state.update { it.copy(isServerMenuExpanded = event.expanded) }
             else -> Unit
         }
     }
 
-    /** 执行一次采集 */
-    fun refresh() {
-        viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true, isSwitchingServer = false) }
+    fun setRefreshInterval(value: RefreshInterval) { interval = value }
 
-            val result = collector.collect()
-
-            when (result) {
-                is CollectResult.Success -> {
-                    val snapshot = result.snapshot
-                    val data = mapToDashboard(snapshot)
-                    _state.update {
-                        it.copy(
-                            dataState = UiState.Success(data),
-                            isRefreshing = false
-                        )
-                    }
+    suspend fun monitor() {
+        combine(servers.observeServers(), selected, revision) { list, id, generation ->
+            _state.update { state -> state.copy(availableServers = list.map { ServerOption(it.id, it.name, it.isOnline) }) }
+            (list.firstOrNull { it.id == id } ?: list.firstOrNull()) to generation
+        }.distinctUntilChanged().collectLatest { (server, _) ->
+            if (server == null) {
+                _state.update { it.copy(dataState = UiState.Empty, isRefreshing = false) }
+                return@collectLatest
+            }
+            collector.reset()
+            _state.update { it.copy(dataState = UiState.Loading, isRefreshing = true) }
+            try {
+                val secret = withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.get(server.credentialAlias) }
+                if (secret.isNullOrBlank()) return@collectLatest fail("无法读取服务器凭据")
+                when (val connection = ssh.connect(server.sshConfig(secret))) {
+                    is ConnectResult.HostKeyConfirmationRequired ->
+                        return@collectLatest fail("请先在服务器页打开 SSH 终端，核对主机指纹后再刷新。")
+                    is ConnectResult.Failure -> return@collectLatest fail("SSH 连接失败 · ${connection.error.javaClass.simpleName}")
+                    ConnectResult.Success -> Unit
                 }
-                is CollectResult.Failure -> {
-                    _state.update {
-                        it.copy(
-                            dataState = UiState.Error(
-                                message = result.error.toString(),
-                                isNetworkError = true
-                            ),
-                            isRefreshing = false
-                        )
+                while (true) {
+                    when (val result = collector.collect()) {
+                        is CollectResult.Failure -> return@collectLatest fail("采集失败 · ${result.error.javaClass.simpleName}")
+                        is CollectResult.Success -> {
+                            val data = mapToDashboard(result.snapshot).copy(currentServerId = server.id, serverName = server.name)
+                            _state.update { it.copy(dataState = UiState.Success(data), isRefreshing = false) }
+                        }
                     }
+                    delay(interval.millis)
                 }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                fail("请检查服务器配置和认证方式")
+            } finally {
+                withContext(NonCancellable) { ssh.disconnect() }
             }
         }
     }
 
-    /** 设置刷新频率 */
-    fun setRefreshInterval(interval: RefreshInterval) {
-        collector.reset()
+    private fun fail(message: String) {
+        _state.update { it.copy(dataState = UiState.Error(message), isRefreshing = false) }
     }
-
-    /** 设置前后台状态 */
-    fun setActivity(activity: CollectionActivity) = Unit
 
     private fun mapToDashboard(s: com.vpspilot.core.model.SystemSnapshot): DashboardData {
         return DashboardData(

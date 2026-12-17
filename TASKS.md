@@ -145,3 +145,10 @@
 
 **单元测试 218 项全部通过**（CI 实测）
 **APK**：debug 42.17 MB（可安装）· release 20.45 MB（未签名）
+
+## 本地修订 01 · 待验收
+
+- [ ] GitHub Actions 运行 testDebugUnitTest 和 assembleDebug，检查 Compose、Room、依赖注入并在 Android 真机验证保存、导入、终端和看板。
+- [ ] 补齐 VpnService 授权、TUN 流量转发、上游路由与断开恢复。当前本机 SOCKS 不能保护系统流量。
+- [ ] HY2 内核、节点实际出口验证、历史存储、文件和日志入口仍待实现。检查旧版同名凭据冲突与凭据清理。
+- [ ] 验证网站矩阵和失败分类。轻量端点响应不证明账号或服务可用。

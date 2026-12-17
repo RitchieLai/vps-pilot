@@ -12,7 +12,7 @@ import com.vpspilot.data.ssh.ConnectResult
 import com.vpspilot.data.ssh.ShellSession
 import com.vpspilot.data.ssh.SshAuthMethod
 import com.vpspilot.data.ssh.SshClient
-import com.vpspilot.data.ssh.SshConnectionConfig
+import com.vpspilot.data.ssh.sshConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +35,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class TerminalViewModel @Inject constructor(
+    private val pins: com.vpspilot.data.ssh.security.HostKeyStore,
     private val ssh: SshClient,
     private val serverRepository: ServerRepository,
     private val credentialStore: CredentialStore
@@ -51,7 +52,21 @@ class TerminalViewModel @Inject constructor(
      *
      * @param serverId 目标服务器 id
      */
+    private var lastId: Long? = null
+
+    fun confirmKey(accept: Boolean) {
+        val key = _state.value.pendingKey ?: return
+        _state.update { it.copy(pendingKey = null, errorMessage = if (accept) null else "已取消信任") }
+        if (!accept) return
+        synchronized(pins) {
+            if (pins.get(key.host, key.port) == null) pins.put(key.host, key.port, key.fp)
+        }
+        lastId?.let { connect(it) }
+    }
+
     fun connect(serverId: Long) {
+        if (_state.value.connecting || _state.value.connected || _state.value.pendingKey != null) return
+        lastId = serverId
         viewModelScope.launch {
             _state.update {
                 it.copy(connecting = true, errorMessage = null, connectionStatus = "正在连接…")
@@ -75,15 +90,13 @@ class TerminalViewModel @Inject constructor(
                     return@launch
                 }
 
-                val config = SshConnectionConfig(
-                    host = server.host,
-                    port = server.port,
-                    username = server.username,
-                    auth = SshAuthMethod.Password(password = secret),
-                    expectedHostKeyFingerprint = null
-                )
-
+                val config = server.sshConfig(secret)
                 val result = ssh.connect(config)
+                if (result is ConnectResult.HostKeyConfirmationRequired) {
+                    _state.update { it.copy(connecting = false, connectionStatus = "等待确认",
+                        pendingKey = PendingKey(server.host, server.port, result.keyType, result.fingerprint)) }
+                    return@launch
+                }
                 if (result !is ConnectResult.Success) {
                     _state.update {
                         it.copy(connecting = false, errorMessage = "连接失败：$result")
@@ -133,7 +146,7 @@ class TerminalViewModel @Inject constructor(
                 viewModelScope.launch { runCatching { shell?.resize(event.cols, event.rows) } }
             }
             TerminalEvent.Disconnect -> disconnect()
-            TerminalEvent.Reconnect -> Unit   // 由调用方重新 connect
+            TerminalEvent.Reconnect -> lastId?.let { connect(it) }
         }
     }
 
@@ -172,6 +185,9 @@ class TerminalViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         readJob?.cancel()
-        viewModelScope.launch { runCatching { shell?.close() } }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching { shell?.close() }
+            runCatching { ssh.disconnect() }
+        }
     }
 }

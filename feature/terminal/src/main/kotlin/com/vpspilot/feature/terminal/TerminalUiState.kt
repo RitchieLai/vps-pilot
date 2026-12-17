@@ -6,7 +6,10 @@ import com.vpspilot.core.ui.terminal.TerminalKey
 /**
  * 终端页的 UI 状态。
  */
+data class PendingKey(val host: String, val port: Int, val type: String, val fp: String)
+
 data class TerminalUiState(
+    val pendingKey: PendingKey? = null,
     /** 终端缓冲区（持有渲染内容） */
     val buffer: TerminalBuffer = TerminalBuffer(),
 

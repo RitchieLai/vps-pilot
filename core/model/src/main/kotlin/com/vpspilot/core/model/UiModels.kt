@@ -137,7 +137,9 @@ data class ServerListItem(
     val port: Int = 22,
     val username: String = "",
     /** Keystore 中凭据的别名 */
-    val credentialAlias: String = ""
+    val credentialAlias: String = "",
+    val authType: String = "PASSWORD",
+    val pinnedFingerprint: String? = null
 )
 
 /**

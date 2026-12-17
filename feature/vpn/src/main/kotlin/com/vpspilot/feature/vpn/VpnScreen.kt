@@ -68,6 +68,7 @@ fun VpnScreen(
     nodes: List<NodeListItem> = emptyList(),
     connectedNodeId: Long? = null,
     isConnected: Boolean = false,
+    proxyOnly: Boolean = false,
     isTestingAll: Boolean = false,
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
@@ -145,6 +146,7 @@ fun VpnScreen(
             // 连接状态卡
             VpnStatusCard(
                 node = current,
+                proxyOnly = proxyOnly,
                 isConnected = isConnected,
                 onToggle = onToggleConnection,
                 modifier = Modifier.padding(horizontal = Spacing.xl)
@@ -152,16 +154,16 @@ fun VpnScreen(
 
             Spacer(Modifier.height(Spacing.lg))
 
+            if (nodeError != null) {
+                Text(
+                    text = nodeError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = Spacing.xl)
+                )
+            }
             if (nodes.isEmpty()) {
                 Column {
-                    if (nodeError != null) {
-                        Text(
-                            text = nodeError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = Spacing.xl)
-                        )
-                    }
                     EmptyState(
                         title = "暂无节点",
                         description = "支持手动添加、URI 导入、剪贴板导入和二维码扫描。",
@@ -197,6 +199,7 @@ fun VpnScreen(
 private fun VpnStatusCard(
     node: NodeListItem?,
     isConnected: Boolean,
+    proxyOnly: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -213,7 +216,7 @@ private fun VpnStatusCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isConnected) "已连接" else "未连接",
+                        text = if (proxyOnly) "仅本机代理 · 非系统 VPN" else if (isConnected) "已连接" else "未连接",
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
                     )

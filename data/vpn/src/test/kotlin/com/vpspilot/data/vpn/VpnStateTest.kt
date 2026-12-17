@@ -16,7 +16,7 @@ import org.junit.Test
  * VPN 状态机与引擎接口的单元测试（纯 JVM，不依赖 Android）。
  *
  * 重点验证需求中的硬性约束：
- * - 状态机包含全部 7 个状态
+ * - 状态机包含全部 8 个状态
  * - 「已连接」必须由内核确认，不能因调用 start() 就成立
  */
 class VpnStateTest {
@@ -38,9 +38,10 @@ class VpnStateTest {
     )
 
     @Test
-    fun `状态机包含全部七个状态`() {
-        // 需求要求的 7 个状态
+    fun `状态机包含全部八个状态`() {
+        // 需求要求的 8 个状态
         val states = listOf(
+            VpnState.ProxyOnly("n"),
             VpnState.Disconnected,
             VpnState.Preparing,
             VpnState.Connecting("n", "VLESS"),
@@ -49,7 +50,7 @@ class VpnStateTest {
             VpnState.Disconnecting,
             VpnState.Error("e", VpnError.UNKNOWN)
         )
-        assertEquals(7, states.size)
+        assertEquals(8, states.size)
         // 每个都是 VpnState 的子类型
         states.forEach { assertTrue(it is VpnState) }
     }

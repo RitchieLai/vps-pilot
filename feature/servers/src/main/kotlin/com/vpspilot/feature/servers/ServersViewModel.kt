@@ -49,10 +49,11 @@ class ServersViewModel @Inject constructor(
      * 凭据走 CredentialStore（Android Keystore 加密），
      * 数据库只存 credential_alias —— **不存明文**。
      */
-    fun saveServer(form: ServerForm) {
+    fun saveServer(form: ServerForm, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _serverError.value = null
             try {
-                val alias = "server-${form.host}-${form.port}"
+                val alias = "server-${java.util.UUID.randomUUID()}"
                 val secret = if (form.authType == AuthType.PASSWORD) {
                     form.password
                 } else {
@@ -82,6 +83,7 @@ class ServersViewModel @Inject constructor(
                 android.util.Log.e("ServersViewModel", "保存服务器失败: ${e.javaClass.simpleName}: ${e.message}", e)
                 _serverError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
             }
+            if (_serverError.value == null) onSaved()
         }
     }
 

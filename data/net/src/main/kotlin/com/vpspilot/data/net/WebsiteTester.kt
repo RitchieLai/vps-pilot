@@ -91,14 +91,22 @@ class WebsiteTester(
         val c = client.newBuilder().eventListener(listener).build()
 
         try {
-            c.newCall(request).execute().use { resp ->
-                // 读响应体以计入大小（最多读 64KB，避免占过多流量）
-                val body = resp.body
-                val size = body?.contentLength() ?: -1L
-                if (size > 0) listener.addResponseBytes(size)
-
+            val response = c.newCall(request).execute()
+            val code = response.code
+            val size = response.use { resp ->
+                val stream = resp.body.byteStream()
+                val buffer = ByteArray(8192)
+                var read = 0L
+                while (read < 65536L) {
+                    val n = stream.read(buffer, 0, minOf(buffer.size, (65536L - read).toInt()))
+                    if (n <= 0) break
+                    read += n
+                }
+                read
+            }
+            listener.addResponseBytes(size)
+            run {
                 val timings = listener.result()
-                val code = resp.code
                 val httpErr = ErrorClassifier.classifyHttpStatus(code)
 
                 TestResult(
@@ -111,7 +119,7 @@ class WebsiteTester(
                     ttfbMs = timings.ttfbMs,
                     totalMs = timings.totalMs,
                     statusCode = code,
-                    responseSize = if (size >= 0) size else null,
+                    responseSize = size,
                     redirectCount = timings.redirectCount,
                     // 收到响应即算网络可达；但应用层可用性由 isServiceUsable 判断
                     success = httpErr == null,

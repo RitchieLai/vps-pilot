@@ -98,11 +98,12 @@ class VpnViewModel @Inject constructor(
      * 把 ParsedNodeUri 转成 NodeEntity 后落库：
      * 凭据走 CredentialStore，DB 只存 credential_alias。
      */
-    fun importNodes(nodes: List<com.vpspilot.data.vpn.imports.ParsedNodeUri>) {
+    fun importNodes(nodes: List<com.vpspilot.data.vpn.imports.ParsedNodeUri>, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _nodeError.value = null
             nodes.forEach { n ->
                 try {
-                    val alias = "node-${n.server}-${n.port}-${n.name}"
+                    val alias = "node-${java.util.UUID.randomUUID()}"
                     credentialStore.put(alias, n.credential)
 
                     val entity = com.vpspilot.data.db.entity.NodeEntity(
@@ -127,13 +128,15 @@ class VpnViewModel @Inject constructor(
                     _nodeError.value = "导入失败：${e.message ?: e.javaClass.simpleName}"
                 }
             }
+            if (_nodeError.value == null) onSaved()
         }
     }
 
-    fun saveNode(form: NodeForm) {
+    fun saveNode(form: NodeForm, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _nodeError.value = null
             try {
-                val alias = "node-${form.server}-${form.port}-${form.name}"
+                val alias = "node-${java.util.UUID.randomUUID()}"
                 credentialStore.put(alias, form.credential)
 
                 val entity = com.vpspilot.data.db.entity.NodeEntity(
@@ -163,38 +166,60 @@ class VpnViewModel @Inject constructor(
                 android.util.Log.e("VpnViewModel", "保存节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
                 _nodeError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
             }
+            if (_nodeError.value == null) onSaved()
         }
     }
 
+    val selectedNodeId = _connectedNodeId.asStateFlow()
+
     fun selectNode(id: Long) {
+        if (engine.isRunning()) {
+            _nodeError.value = "请先停止当前代理再切换节点"
+            return
+        }
+        _nodeError.value = null
         _connectedNodeId.value = id
     }
 
     /** 连接 / 断开 */
+    private var toggling = false
     fun toggleConnection() {
+        if (toggling) return
         viewModelScope.launch {
-            if (engine.isRunning()) {
-                engine.stop()
-            } else {
-                val node = nodeRepository.getNode(_connectedNodeId.value ?: return@launch)
-                    ?: return@launch
-                engine.start(node, nodeRepository.credentialResolver())
+            toggling = true
+            _nodeError.value = null
+            try {
+                if (engine.isRunning()) {
+                    engine.stop()
+                } else {
+                    val node = _connectedNodeId.value?.let { nodeRepository.getNode(it) }
+                    if (node == null) _nodeError.value = "请先选择有效节点"
+                    else engine.start(node, nodeRepository.credentialResolver())
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _nodeError.value = "操作失败，请检查节点和凭据"
+            } finally {
+                toggling = false
             }
         }
     }
 
-    /** 批量测速 */
     fun testAll() {
+        if (_isTestingAll.value) return
         viewModelScope.launch {
             _isTestingAll.value = true
-            val all = nodeRepository.allNodes()
-            engine.startBatchTest(
-                nodes = all,
-                credentials = nodeRepository.credentialResolver()
-            ) { nodeId, result ->
-                updateNodeLatency(nodeId, result)
+            _nodeError.value = null
+            try {
+                engine.startBatchTest(nodeRepository.allNodes(), nodeRepository.credentialResolver()) { id, r ->
+                    updateNodeLatency(id, r)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _nodeError.value = "测速中断，请检查节点和凭据"
+            } finally {
+                _isTestingAll.value = false
             }
-            _isTestingAll.value = false
         }
     }
 

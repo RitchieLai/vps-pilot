@@ -11,7 +11,7 @@ import com.vpspilot.core.model.VpnHealth
 import com.vpspilot.core.model.VpnState
 import com.vpspilot.core.model.VpnTraffic
 import com.vpspilot.data.vpn.config.XrayConfigBuilder
-import com.vpspilot.data.vpn.util.SecureConfigFile
+import kotlinx.coroutines.CancellationException
 import com.vpspilot.data.vpn.service.VpsPilotVpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +28,8 @@ import java.io.File
  *
  * 使用的真实 API（经 javap 核对 libv2ray.aar）：
  * - `Libv2ray.newCoreController(CoreCallbackHandler)`
- * - `CoreController.startLoop(configPath, tunFd)` / `stopLoop()`
- * - `Libv2ray.measureOutboundDelay(configPath, url)` —— 独立节点测速
+ * - `CoreController.startLoop(configContent, tunFd)` / `stopLoop()`
+ * - `Libv2ray.measureOutboundDelay(configContent, url)` —— 独立节点测速
  * - `CoreController.queryAllOutboundTrafficStats()`
  *
  * 状态机严格对应真实内核状态：
@@ -43,7 +43,14 @@ class XrayVpnEngine(
 
     companion object {
         private const val TAG = "XrayVpnEngine"
-        private const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
+
+    }
+
+    init {
+        // 升级时清理旧版遗留的含凭据配置。仅处理本应用生成的文件名。
+        configDir.listFiles()?.filter { it.isFile &&
+            (it.name == "xray_active.json" || it.name.matches(Regex("xray_test_[0-9]+[.]json")))
+        }?.forEach { it.delete() }
     }
 
     private val _state = MutableStateFlow<VpnState>(VpnState.Disconnected)
@@ -56,12 +63,7 @@ class XrayVpnEngine(
     override val traffic: StateFlow<VpnTraffic> = _traffic.asStateFlow()
 
     private var controller: CoreController? = null
-    private var currentConfigPath: String? = null
-
-    /** 内核是否真的在跑（以 CoreController 为准，不以用户点击为准） */
-    private var running: Boolean = false
-
-    override fun isRunning(): Boolean = controller?.isRunning == true || running
+    override fun isRunning(): Boolean = controller?.isRunning == true
 
     override suspend fun start(
         node: ProxyNode,
@@ -71,6 +73,10 @@ class XrayVpnEngine(
         try {
             _state.value = VpnState.Preparing
 
+            if (node.requiresSingBox) {
+                _state.value = VpnState.Error("当前内核不支持 HY2", VpnError.CORE_START_FAILED)
+                return@withContext false
+            }
             // 1. 解析凭据（从 Keystore）
             val credential = credentials.resolve(node)
             if (credential.isNullOrBlank()) {
@@ -87,17 +93,12 @@ class XrayVpnEngine(
                 localSocksPort = 10808
             )
 
-            val cfgFile = File(configDir, "xray_active.json")
-            // 安全写好：0600 权限，内容含凭据不能明文长期驻留
-            SecureConfigFile.write(cfgFile, configJson)
-            currentConfigPath = cfgFile.absolutePath
-
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)
 
             // 3. 启动内核（把 TUN fd 交给它）
             val ctrl = Libv2ray.newCoreController(object : CoreCallbackHandler {
                 override fun onEmitStatus(code: Long, message: String?): Long {
-                    Log.i(TAG, "core status: $code $message")
+                    Log.i(TAG, "core status: $code")
                     return 0
                 }
 
@@ -108,21 +109,19 @@ class XrayVpnEngine(
             // tunFd 由 VpsPilotVpnService 建立后通过参数注入；
             // 此处若无 TUN（例如仅做延迟测试），传 -1
             val tunFd = VpsPilotVpnService.tunFd.value ?: -1
-            ctrl.startLoop(cfgFile.absolutePath, tunFd)
-
+            ctrl.startLoop(configJson, tunFd)
             controller = ctrl
-            running = true
 
             // 4. 只有内核报告运行中，才认为已连接
             if (ctrl.isRunning) {
-                _state.value = VpnState.Connected(
+                _state.value = if (tunFd < 0) VpnState.ProxyOnly(node.name) else VpnState.Connected(
                     nodeName = node.name,
                     protocol = node.protocol.displayName,
                     connectedSince = System.currentTimeMillis()
                 )
                 _health.value = _health.value.copy(
                     serviceRunning = tunFd >= 0,
-                    nodeReachable = true
+                    nodeReachable = false
                 )
                 true
             } else {
@@ -132,9 +131,9 @@ class XrayVpnEngine(
                 false
             }
         } catch (e: Exception) {
-            Log.e(TAG, "start failed", e)
+            if (e is CancellationException) throw e
             _state.value = VpnState.Error(
-                e.message ?: "启动失败", VpnError.CORE_START_FAILED
+                "内核启动失败，请核对节点配置", VpnError.CORE_START_FAILED
             )
             false
         }
@@ -144,10 +143,6 @@ class XrayVpnEngine(
         _state.value = VpnState.Disconnecting
         runCatching { controller?.stopLoop() }
         controller = null
-        running = false
-        // ⚠️ 安全：停止后立即删除含凭据的配置文件
-        currentConfigPath?.let { SecureConfigFile.delete(File(it)) }
-        currentConfigPath = null
         _health.value = VpnHealth()
         _state.value = VpnState.Disconnected
     }
@@ -155,12 +150,13 @@ class XrayVpnEngine(
     /**
      * 独立测试单个节点延迟。
      *
-     * 使用 `Libv2ray.measureOutboundDelay(configPath, url)` —— 内核原生能力，
+     * 使用 `Libv2ray.measureOutboundDelay(configContent, url)` —— 内核原生能力，
      * **不改变当前 VPN 状态**（需求要求）。
      */
     override suspend fun testNodeLatency(
         node: ProxyNode,
-        credentials: NodeCredentialResolver
+        credentials: NodeCredentialResolver,
+        url: String
     ): NodeLatencyResult? = withContext(Dispatchers.IO) {
         val credential = credentials.resolve(node) ?: return@withContext NodeLatencyResult(
             nodeId = node.id,
@@ -176,17 +172,7 @@ class XrayVpnEngine(
                 credential = credential,
                 localSocksPort = 10809   // 独立端口，避免与当前 VPN 冲突
             )
-            val testFile = File(configDir, "xray_test_${node.id}.json")
-            testFile.parentFile?.mkdirs()
-            testFile.writeText(configJson)
-
-            val delayMs = Libv2ray.measureOutboundDelay(
-                testFile.absolutePath,
-                DELAY_TEST_URL
-            )
-
-            // 清理临时配置（含凭据，必须安全删除）
-            SecureConfigFile.delete(testFile)
+            val delayMs = Libv2ray.measureOutboundDelay(configJson, url)
 
             if (delayMs >= 0) {
                 NodeLatencyResult(
@@ -203,13 +189,12 @@ class XrayVpnEngine(
                 )
             }
         } catch (e: Exception) {
-            Log.e(TAG, "testNodeLatency failed", e)
-            File(configDir, "xray_test_${node.id}.json").delete()
+            if (e is CancellationException) throw e
             NodeLatencyResult(
                 nodeId = node.id,
                 latencyMs = null,
                 success = false,
-                errorMessage = e.message ?: "测速失败"
+                errorMessage = "测速失败"
             )
         }
     }

@@ -56,6 +56,7 @@ fun ServersScreen(
     selectedId: Long? = null,
     isRefreshing: Boolean = false,
     privacyMode: Boolean = false,
+    onTerminal: (Long) -> Unit,
     onSelect: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -152,6 +153,7 @@ fun ServersScreen(
                                 privacyMode = privacyMode,
                                 onClick = { onSelect(server.id) }
                             )
+                            TextButton(onClick = { onTerminal(server.id) }) { Text("SSH 终端") }
                         }
                     }
                 }

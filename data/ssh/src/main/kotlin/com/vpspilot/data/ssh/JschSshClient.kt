@@ -60,7 +60,7 @@ class JschSshClient(
 
                 // 密码认证
                 if (config.auth is SshAuthMethod.Password) {
-                    newSession.setPassword((config.auth as SshAuthMethod.Password).password)
+                    newSession.setPassword(config.auth.password.toByteArray(Charsets.UTF_8))
                 }
 
                 newSession.setTimeout(config.readTimeoutSec * 1000)
@@ -68,17 +68,25 @@ class JschSshClient(
                 newSession.setServerAliveCountMax(3)
 
                 // ── 主机密钥校验 ──
-                // 用自定义 HostKeyRepository：捕获实际指纹，后续交 verifier 判定。
-                // 注意：check() 必须先返回 OK，JSch 才会继续握手；
-                // 真正的拦截在 connect() 之后由 verifier 完成（不匹配则 disconnect）。
+                newSession.setConfig("StrictHostKeyChecking", "yes")
                 var capturedFingerprint: String? = null
-                var capturedKeyType: String? = null
+                var rejected: HostKeyCheckResult? = null
 
                 newSession.hostKeyRepository = object : com.jcraft.jsch.HostKeyRepository {
                     override fun check(host: String, key: ByteArray): Int {
-                        capturedFingerprint = sha256Hex(key)
-                        capturedKeyType = keyTypeName(key)
-                        // 先放行握手，随后立即以 verifier 结果为准
+                        val fp = sha256Hex(key)
+                        val type = keyTypeName(key)
+                        val expected = config.expectedHostKeyFingerprint
+                        val verdict = when {
+                            expected != null && expected != fp ->
+                                HostKeyCheckResult.Mismatch(expected, fp, type)
+                            else -> hostKeyVerifier.verify(config.host, config.port, type, fp)
+                        }
+                        if (verdict != HostKeyCheckResult.Match) {
+                            rejected = verdict
+                            return com.jcraft.jsch.HostKeyRepository.CHANGED
+                        }
+                        capturedFingerprint = fp
                         return com.jcraft.jsch.HostKeyRepository.OK
                     }
 
@@ -87,34 +95,29 @@ class JschSshClient(
                     override fun remove(host: String, type: String, key: ByteArray) {}
                     override fun getKnownHostsRepositoryID(): String = "vps-pilot-memory"
                     override fun getHostKey(): Array<com.jcraft.jsch.HostKey> = emptyArray()
-                    override fun getHostKey(host: String, type: String): Array<com.jcraft.jsch.HostKey> = emptyArray()
+                    override fun getHostKey(host: String?, type: String?): Array<com.jcraft.jsch.HostKey> = emptyArray()
                 }
 
-                newSession.connect(config.connectTimeoutSec * 1000)
-
-                // 连接建立后立即复核指纹
-                val fp = capturedFingerprint
-                val kt = capturedKeyType ?: "unknown"
-                if (fp == null) {
+                try {
+                    newSession.connect(config.connectTimeoutSec * 1000)
+                } catch (e: com.jcraft.jsch.JSchException) {
                     newSession.disconnect()
-                    val err = CollectError.HostKeyMismatch(config.expectedHostKeyFingerprint, "unknown")
-                    _state.value = SshSessionState.Failed(err)
-                    return@withContext ConnectResult.Failure(err)
+                    when (val check = rejected) {
+                        is HostKeyCheckResult.NeedConfirm -> {
+                            _state.value = SshSessionState.Disconnected
+                            return@withContext ConnectResult.HostKeyConfirmationRequired(check.fingerprint, check.keyType)
+                        }
+                        is HostKeyCheckResult.Mismatch -> {
+                            val err = CollectError.HostKeyMismatch(check.expected, check.actual)
+                            _state.value = SshSessionState.Failed(err)
+                            return@withContext ConnectResult.Failure(err)
+                        }
+                        else -> throw e
+                    }
                 }
-
-                when (val check = hostKeyVerifier.verify(config.host, config.port, kt, fp)) {
-                    is HostKeyCheckResult.NeedConfirm -> {
-                        newSession.disconnect()
-                        _state.value = SshSessionState.Disconnected
-                        return@withContext ConnectResult.HostKeyConfirmationRequired(check.fingerprint, check.keyType)
-                    }
-                    is HostKeyCheckResult.Mismatch -> {
-                        newSession.disconnect()
-                        val err = CollectError.HostKeyMismatch(check.expected, check.actual)
-                        _state.value = SshSessionState.Failed(err)
-                        return@withContext ConnectResult.Failure(err)
-                    }
-                    HostKeyCheckResult.Match -> Unit
+                val fp = capturedFingerprint ?: run {
+                    newSession.disconnect()
+                    throw com.jcraft.jsch.JSchException("Missing host key")
                 }
 
                 session = newSession

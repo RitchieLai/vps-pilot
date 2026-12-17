@@ -16,6 +16,8 @@ sealed interface VpnState {
     /** 连接中（内核已启动，正在与节点握手） */
     data class Connecting(val nodeName: String, val protocol: String) : VpnState
 
+    data class ProxyOnly(val nodeName: String) : VpnState
+
     /** 已连接 */
     data class Connected(
         val nodeName: String,
@@ -151,7 +153,7 @@ interface VpnEngine {
      *
      * 需求要求：**测试节点 B 时不能影响当前正在使用的节点 A**。
      */
-    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver): NodeLatencyResult?
+    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver, url: String = "https://www.gstatic.com/generate_204"): NodeLatencyResult?
 
     /**
      * 启动循环测速（不改变当前 VPN）。

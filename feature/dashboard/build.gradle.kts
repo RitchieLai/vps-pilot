@@ -33,6 +33,7 @@ android {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":core:model"))
+    implementation(project(":core:security"))
     implementation(project(":core:common"))
     implementation(project(":core:ui"))
     implementation(project(":core:design"))

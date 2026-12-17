@@ -71,7 +71,7 @@ class MetricsCollector @javax.inject.Inject constructor(
         }
 
         val parts = CollectScript.split(res.stdout)
-        if (parts.size < 6) {
+        if (parts.size != (if (needStatic) 12 else 8) || parts[0].isBlank() || parts[1].isBlank()) {
             return CollectResult.Failure(
                 CollectError.ParseFailed("采集输出不完整，仅收到 ${parts.size} 段")
             )
