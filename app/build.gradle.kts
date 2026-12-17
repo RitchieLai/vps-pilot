@@ -27,6 +27,7 @@ val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
     File(releaseKeystorePath).exists()
 
 android {
+    testOptions { unitTests.isIncludeAndroidResources = true }
     namespace = "com.vpspilot"
     compileSdk = 36
 
@@ -146,4 +147,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.16.1")
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
