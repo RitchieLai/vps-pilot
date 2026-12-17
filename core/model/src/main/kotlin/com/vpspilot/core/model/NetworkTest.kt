@@ -5,6 +5,9 @@ package com.vpspilot.core.model
  * 三个来源对应需求中的 A / B / C 三类测试。
  */
 enum class TestMode {
+    /** 手机到 VPS 的基础连接质量（TCP 握手 / SSH 延迟） */
+    VPS_PING,
+
     /** A. 手机直连目标网站（绕过 VPN） */
     DIRECT,
 
@@ -32,15 +35,56 @@ data class TestResult(
     val mode: TestMode,
     val timestamp: Long = System.currentTimeMillis(),
 
+    // ── 分阶段耗时（null 表示该阶段不可观测，**绝不用 0 冒充**）──
     val dnsMs: Int? = null,
     val connectMs: Int? = null,
     val tlsMs: Int? = null,
+    /** 代理协商耗时（仅经代理时可能观测到） */
+    val proxyNegotiationMs: Int? = null,
     val ttfbMs: Int? = null,
     val totalMs: Int,
+
     val statusCode: Int? = null,
+    /** 响应体字节数 */
+    val responseSize: Long? = null,
+    /** 重定向次数 */
+    val redirectCount: Int? = null,
+
     val success: Boolean,
-    val errorMessage: String? = null
-)
+
+    /** 错误类型（见 [TestErrorType]）；success 为 true 时为 null */
+    val errorType: TestErrorType? = null,
+    val errorMessage: String? = null,
+
+    /** 测试时所处网络类型：WIFI / CELLULAR / OTHER */
+    val networkType: String? = null,
+    /** 节点协议（经代理时记录） */
+    val protocol: String? = null,
+    /** 仅测「网络可达性」时可为 false 而 success 仍为 true（如 HTTP 403） */
+    val reachable: Boolean = success
+) {
+    /** 是否为 HTTP 层错误（有响应但状态码异常） */
+    val isHttpError: Boolean
+        get() = errorType == TestErrorType.HTTP_4XX || errorType == TestErrorType.HTTP_5XX
+}
+
+/**
+ * 测试失败/异常类型。
+ *
+ * 需求要求区分：DNS 失败 / TCP 失败 / TLS 失败 / 超时 / 代理认证 /
+ * HTTP 3xx/4xx/5xx / 其他。
+ */
+enum class TestErrorType(val displayName: String) {
+    DNS_FAIL("DNS 解析失败"),
+    TCP_FAIL("TCP 连接失败"),
+    TLS_FAIL("TLS 握手失败"),
+    TIMEOUT("请求超时"),
+    PROXY_AUTH("代理认证失败"),
+    HTTP_4XX("HTTP 4xx"),
+    HTTP_5XX("HTTP 5xx"),
+    TOO_MANY_REDIRECTS("重定向过多"),
+    UNKNOWN("其他错误")
+}
 
 /**
  * 一组同类测试的统计摘要。
