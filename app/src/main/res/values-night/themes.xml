@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.VpsPilot" parent="android:Theme.Material.NoActionBar">
+    <!--
+    夜间模式同一主题（配色由 Compose 负责）。
+    必须与 values/themes.xml 一样使用 AppCompat 主题父级，
+    否则夜间模式下启动仍会因主题不匹配闪退。
+    -->
+    <style name="Theme.VpsPilot" parent="Theme.AppCompat.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/app_background</item>

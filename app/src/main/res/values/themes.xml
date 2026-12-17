@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Compose 应用使用无 ActionBar 主题，实际配色由 Compose 负责 -->
-    <style name="Theme.VpsPilot" parent="android:Theme.Material.NoActionBar">
+    <!--
+    Compose 负责全部配色；这里只需一个「无 ActionBar」主题。
+    注意：MainActivity 继承 AppCompatActivity，必须使用 AppCompat 主题后代，
+    否则启动即抛 IllegalStateException: You need to use a Theme.AppCompat theme。
+    （曾用 android:Theme.Material.NoActionBar 导致闪退）
+    -->
+    <style name="Theme.VpsPilot" parent="Theme.AppCompat.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/app_background</item>
