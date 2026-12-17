@@ -138,6 +138,7 @@ fun ServersScreen(
                             ServerCard(
                                 server = server,
                                 selected = server.id == selectedId,
+                                privacyMode = privacyMode,
                                 onClick = { onSelect(server.id) }
                             )
                         }
@@ -155,6 +156,7 @@ fun ServersScreen(
 private fun ServerCard(
     server: ServerListItem,
     selected: Boolean,
+    privacyMode: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
