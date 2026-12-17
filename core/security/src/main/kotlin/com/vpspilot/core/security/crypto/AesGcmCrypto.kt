@@ -61,15 +61,11 @@ object AesGcmCrypto {
      * @return Base64 编码的密文包（含 IV 与认证标签）
      */
     fun encrypt(plaintext: String, key: SecretKey): String {
-        val iv = ByteArray(IV_LENGTH)
-        secureRandom.nextBytes(iv)
-
+        // AndroidKeyStore requires a provider-generated IV for randomized encryption.
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.ENCRYPT_MODE,
-            key,
-            GCMParameterSpec(TAG_LENGTH_BITS, iv)
-        )
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = checkNotNull(cipher.iv)
+        check(iv.size == IV_LENGTH) { "Unexpected GCM IV size" }
 
         val cipherText = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
 

@@ -80,6 +80,13 @@ class VpnViewModel @Inject constructor(
     private val _nodeError = MutableStateFlow<String?>(null)
     val nodeError: StateFlow<String?> = _nodeError.asStateFlow()
 
+    private fun saveFailure(e: Exception): String {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        val stage = if (e is com.vpspilot.core.security.CredentialException) "凭据保存" else "节点写入"
+        val type = generateSequence<Throwable>(e) { it.cause }.take(6).last().javaClass.simpleName
+        return "$stage 失败（$type）"
+    }
+
     fun clearNodeError() { _nodeError.value = null }
 
     init {
@@ -104,7 +111,7 @@ class VpnViewModel @Inject constructor(
             nodes.forEach { n ->
                 try {
                     val alias = "node-${java.util.UUID.randomUUID()}"
-                    credentialStore.put(alias, n.credential)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, n.credential) }
 
                     val entity = com.vpspilot.data.db.entity.NodeEntity(
                         name = n.name,
@@ -124,8 +131,7 @@ class VpnViewModel @Inject constructor(
                     nodeDao.insert(entity)
                 } catch (e: Exception) {
                     // 不静默吞掉：记录并暴露给 UI
-                    android.util.Log.e("VpnViewModel", "导入节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
-                    _nodeError.value = "导入失败：${e.message ?: e.javaClass.simpleName}"
+                    _nodeError.value = saveFailure(e)
                 }
             }
             if (_nodeError.value == null) onSaved()
@@ -137,7 +143,7 @@ class VpnViewModel @Inject constructor(
             _nodeError.value = null
             try {
                 val alias = "node-${java.util.UUID.randomUUID()}"
-                credentialStore.put(alias, form.credential)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, form.credential) }
 
                 val entity = com.vpspilot.data.db.entity.NodeEntity(
                     name = form.name,
@@ -163,8 +169,7 @@ class VpnViewModel @Inject constructor(
                 }
                 _nodeError.value = null
             } catch (e: Exception) {
-                android.util.Log.e("VpnViewModel", "保存节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
-                _nodeError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+                _nodeError.value = saveFailure(e)
             }
             if (_nodeError.value == null) onSaved()
         }

@@ -290,3 +290,4 @@ Kotlin 2.2.20 与 JUnit 4.13.2 单独运行 79 项全部通过。覆盖 CollectS
 
 Gradle 8.14.3 assembleDebug 在解析 com.android.application 8.13.0 时失败。未完成 Android 构建、Compose、Hilt、Room、真机或远程出口测试。未访问个人服务器。
 启动测试 · Robolectric API 35 首次渲染测试通过。待真机验证，摘要仅适用于捕获到的 JVM 异常。
+新增 GCM 密文布局与独立解密回归测试。

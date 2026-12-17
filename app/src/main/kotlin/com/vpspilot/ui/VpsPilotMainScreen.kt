@@ -277,7 +277,7 @@ fun VpsPilotMainScreen(
                 val saveError by vm.nodeError.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(saveError) {
                     if (saveError != null) android.widget.Toast.makeText(context,
-                        "保存未完全成功，请核对输入并检查已保存的条目", android.widget.Toast.LENGTH_LONG).show()
+                        saveError, android.widget.Toast.LENGTH_LONG).show()
                 }
                 NodeImportScreen(
                     onCancel = { navController.popBackStack() },
@@ -292,7 +292,7 @@ fun VpsPilotMainScreen(
                 val saveError by vm.nodeError.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(saveError) {
                     if (saveError != null) android.widget.Toast.makeText(context,
-                        "保存未完全成功，请核对输入并检查已保存的条目", android.widget.Toast.LENGTH_LONG).show()
+                        saveError, android.widget.Toast.LENGTH_LONG).show()
                 }
                 NodeFormScreen(
                     onCancel = { navController.popBackStack() },
