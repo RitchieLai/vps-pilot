@@ -23,7 +23,9 @@ import javax.inject.Inject
 @HiltViewModel
 class VpnViewModel @Inject constructor(
     private val engine: VpnEngine,
-    private val nodeRepository: NodeRepository
+    private val nodeRepository: NodeRepository,
+    private val nodeDao: com.vpspilot.data.db.dao.NodeDao,
+    private val credentialStore: com.vpspilot.core.security.CredentialStore
 ) : ViewModel() {
 
     private val _nodes = MutableStateFlow<List<NodeListItem>>(emptyList())
@@ -44,6 +46,45 @@ class VpnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             nodeRepository.observeNodes().collect { _nodes.value = it }
+        }
+    }
+
+    /**
+     * 保存节点（新增或更新）。
+     *
+     * UUID / 密码走 CredentialStore 加密存储，
+     * 数据库只存 credential_alias。
+     */
+    fun saveNode(form: NodeForm) {
+        viewModelScope.launch {
+            try {
+                val alias = "node-${form.server}-${form.port}-${form.name}"
+                credentialStore.put(alias, form.credential)
+
+                val entity = com.vpspilot.data.db.entity.NodeEntity(
+                    name = form.name,
+                    protocol = form.protocol.name,
+                    transport = form.transport.name,
+                    security = form.security.name,
+                    server = form.server,
+                    port = form.port.toIntOrNull() ?: 443,
+                    credentialAlias = alias,
+                    sni = form.sni.ifBlank { null },
+                    realityPublicKey = form.realityPublicKey.ifBlank { null },
+                    realityShortId = form.realityShortId.ifBlank { null },
+                    realityFingerprint = form.realityFingerprint.ifBlank { "chrome" },
+                    wsPath = form.wsPath.ifBlank { null },
+                    wsHost = form.wsHost.ifBlank { null }
+                )
+
+                val existingId = form.editingId
+                if (existingId != null) {
+                    nodeDao.update(entity.copy(id = existingId))
+                } else {
+                    nodeDao.insert(entity)
+                }
+            } catch (e: Exception) {
+            }
         }
     }
 

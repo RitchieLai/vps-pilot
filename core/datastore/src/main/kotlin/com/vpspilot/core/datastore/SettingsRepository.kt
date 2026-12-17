@@ -31,6 +31,7 @@ data class AppSettings(
 
     /** 是否启用生物识别保护敏感页面 */
     val biometricEnabled: Boolean = false,
+    val notificationsEnabled: Boolean = true,
 
     /** 服务器离线告警阈值（连续失败次数） */
     val offlineThreshold: Int = 3,
@@ -75,6 +76,7 @@ class SettingsRepository @Inject constructor(
         val KEY_LANGUAGE = stringPreferencesKey("language")
         val KEY_MONITOR_INTERVAL = intPreferencesKey("monitor_interval_min")
         val KEY_BIOMETRIC = booleanPreferencesKey("biometric_enabled")
+        val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         val KEY_OFFLINE_THRESHOLD = intPreferencesKey("offline_threshold")
         val KEY_CPU_ALERT = intPreferencesKey("cpu_alert_threshold")
         val KEY_MEM_ALERT = intPreferencesKey("memory_alert_threshold")
@@ -101,6 +103,7 @@ class SettingsRepository @Inject constructor(
             language = prefs[KEY_LANGUAGE] ?: "SYSTEM",
             monitorIntervalMinutes = (prefs[KEY_MONITOR_INTERVAL] ?: 5).coerceIn(1, 60),
             biometricEnabled = prefs[KEY_BIOMETRIC] ?: false,
+            notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: true,
             offlineThreshold = (prefs[KEY_OFFLINE_THRESHOLD] ?: 3).coerceIn(1, 10),
             cpuAlertThreshold = (prefs[KEY_CPU_ALERT] ?: 90).coerceIn(50, 100),
             memoryAlertThreshold = (prefs[KEY_MEM_ALERT] ?: 90).coerceIn(50, 100),
@@ -123,6 +126,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setMonitorInterval(minutes: Int) {
         dataStore.edit { it[KEY_MONITOR_INTERVAL] = minutes.coerceIn(1, 60) }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_NOTIFICATIONS] = enabled }
     }
 
     suspend fun setBiometricEnabled(enabled: Boolean) {

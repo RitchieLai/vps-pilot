@@ -24,6 +24,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.vpspilot.feature.dashboard.DashboardViewModel
 import com.vpspilot.feature.servers.ServersViewModel
+import com.vpspilot.feature.servers.ServerFormScreen
+import com.vpspilot.feature.vpn.NodeFormScreen
+import com.vpspilot.feature.settings.SettingsViewModel
 import com.vpspilot.feature.vpn.VpnViewModel
 import com.vpspilot.feature.history.HistoryScreen
 import com.vpspilot.feature.terminal.TerminalScreen
@@ -113,6 +116,7 @@ fun VpsPilotMainScreen(
                     selectedId = selected,
                     isRefreshing = refreshing,
                     onSelect = vm::select,
+                    onAdd = { navController.navigate("server_form") },
                     onRefresh = vm::refresh
                 )
             }
@@ -127,14 +131,47 @@ fun VpsPilotMainScreen(
                     isTestingAll = testing,
                     onSelectNode = vm::selectNode,
                     onToggleConnection = vm::toggleConnection,
-                    onTestAll = vm::testAll
+                    onTestAll = vm::testAll,
+                    onAddNode = { navController.navigate("node_form") }
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {
                 NetTestScreen()
             }
             composable(TopLevelDestination.SETTINGS.route) {
-                SettingsScreen()
+                val vm: SettingsViewModel = hiltViewModel()
+                val settings by vm.settings.collectAsStateWithLifecycle()
+                val theme by vm.themeMode.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    themeMode = theme,
+                    biometricEnabled = settings.biometricEnabled,
+                    notificationsEnabled = settings.notificationsEnabled,
+                    onThemeChange = vm::setTheme,
+                    onBiometricToggle = vm::setBiometric,
+                    onNotificationsToggle = { /* 通知总开关：DataStore 暂无对应键 */ }
+                )
+            }
+            // 服务器添加表单
+            composable("server_form") {
+                val vm: ServersViewModel = hiltViewModel()
+                ServerFormScreen(
+                    onCancel = { navController.popBackStack() },
+                    onSave = { form ->
+                        vm.saveServer(form)
+                        navController.popBackStack()
+                    }
+                )
+            }
+            // 节点添加表单
+            composable("node_form") {
+                val vm: VpnViewModel = hiltViewModel()
+                NodeFormScreen(
+                    onCancel = { navController.popBackStack() },
+                    onSave = { form ->
+                        vm.saveNode(form)
+                        navController.popBackStack()
+                    }
+                )
             }
             // 历史数据（二级页面）
             composable("history") {

@@ -1,0 +1,106 @@
+package com.vpspilot.feature.servers
+
+/**
+ * 服务器表单的字段与校验。
+ *
+ * 纯逻辑，可单元测试。
+ */
+data class ServerForm(
+    val alias: String = "",
+    val host: String = "",
+    val port: String = "22",
+    val username: String = "",
+    val authType: AuthType = AuthType.PASSWORD,
+    val password: String = "",
+    val privateKey: String = "",
+    val passphrase: String = "",
+    val hostKeyFingerprint: String = "",
+    /** 是否编辑已有条目 */
+    val editingId: Long? = null
+) {
+    val isEditing: Boolean get() = editingId != null
+}
+
+enum class AuthType(val displayName: String) {
+    PASSWORD("密码认证"),
+    PRIVATE_KEY("私钥认证")
+}
+
+/**
+ * 表单校验错误。
+ */
+enum class FormField {
+    ALIAS, HOST, PORT, USERNAME, PASSWORD, PRIVATE_KEY, PASSPHRASE
+}
+
+/**
+ * 服务器表单校验器。
+ */
+object ServerFormValidator {
+
+    /**
+     * 校验表单。
+     *
+     * @return 字段 → 错误信息；空 map 表示通过
+     */
+    fun validate(form: ServerForm): Map<FormField, String> {
+        val errors = mutableMapOf<FormField, String>()
+
+        if (form.alias.isBlank()) {
+            errors[FormField.ALIAS] = "名称不能为空"
+        } else if (form.alias.length > 64) {
+            errors[FormField.ALIAS] = "名称不能超过 64 字符"
+        }
+
+        if (form.host.isBlank()) {
+            errors[FormField.HOST] = "主机地址不能为空"
+        } else if (form.host.contains(' ') || form.host.contains('/')) {
+            errors[FormField.HOST] = "只能是主机名或 IP，不要带空格或路径"
+        }
+
+        val portNum = form.port.toIntOrNull()
+        if (portNum == null || portNum !in 1..65535) {
+            errors[FormField.PORT] = "端口必须是 1-65535 的数字"
+        }
+
+        if (form.username.isBlank()) {
+            errors[FormField.USERNAME] = "用户名不能为空"
+        }
+
+        when (form.authType) {
+            AuthType.PASSWORD -> {
+                if (form.password.isEmpty()) {
+                    errors[FormField.PASSWORD] = "密码不能为空"
+                }
+            }
+            AuthType.PRIVATE_KEY -> {
+                if (form.privateKey.isBlank()) {
+                    errors[FormField.PRIVATE_KEY] = "私钥不能为空"
+                } else if (!isPemLike(form.privateKey)) {
+                    errors[FormField.PRIVATE_KEY] = "私钥格式不正确（应以 -----BEGIN 开头）"
+                }
+            }
+        }
+
+        return errors
+    }
+
+    /** 私钥粗略格式检查 */
+    fun isPemLike(key: String): Boolean {
+        val trimmed = key.trim()
+        return trimmed.startsWith("-----BEGIN") && trimmed.contains("-----END")
+    }
+
+    /** 主机地址粗检（IPv4 或域名，不校验可解析性） */
+    fun isPlausiblyHost(host: String): Boolean {
+        val h = host.trim()
+        if (h.isEmpty() || h.length > 253) return false
+        if (h.contains(' ')) return false
+        // IPv4 或主机名
+        val ipv4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+        if (ipv4.matches(h)) {
+            return h.split('.').all { (it.toIntOrNull() ?: 256) in 0..255 }
+        }
+        return Regex("^[a-zA-Z0-9]([a-zA-Z0-9\\-.]*[a-zA-Z0-9])?$").matches(h)
+    }
+}

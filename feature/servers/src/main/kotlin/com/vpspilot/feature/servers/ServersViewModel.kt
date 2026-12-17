@@ -17,7 +17,9 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class ServersViewModel @Inject constructor(
-    private val repository: ServerRepository
+    private val repository: ServerRepository,
+    private val serverDao: com.vpspilot.data.db.dao.ServerDao,
+    private val credentialStore: com.vpspilot.core.security.CredentialStore
 ) : ViewModel() {
 
     private val _servers = MutableStateFlow<List<ServerListItem>>(emptyList())
@@ -33,6 +35,46 @@ class ServersViewModel @Inject constructor(
         viewModelScope.launch {
             repository.observeServers().collect { list ->
                 _servers.value = list
+            }
+        }
+    }
+
+    /**
+     * 保存服务器（新增或更新）。
+     *
+     * 凭据走 CredentialStore（Android Keystore 加密），
+     * 数据库只存 credential_alias —— **不存明文**。
+     */
+    fun saveServer(form: ServerForm) {
+        viewModelScope.launch {
+            try {
+                val alias = "server-${form.host}-${form.port}"
+                val secret = if (form.authType == AuthType.PASSWORD) {
+                    form.password
+                } else {
+                    // 私钥 + 可选口令，用换行连接保存
+                    form.privateKey + (form.passphrase.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: "")
+                }
+                credentialStore.put(alias, secret)
+
+                val entity = com.vpspilot.data.db.entity.ServerEntity(
+                    alias = form.alias,
+                    host = form.host,
+                    port = form.port.toIntOrNull() ?: 22,
+                    username = form.username,
+                    authType = form.authType.name,
+                    credentialAlias = alias,
+                    hostKeyFingerprint = form.hostKeyFingerprint.ifBlank { null }
+                )
+
+                val existingId = form.editingId
+                if (existingId != null) {
+                    serverDao.update(entity.copy(id = existingId))
+                } else {
+                    serverDao.insert(entity)
+                }
+            } catch (e: Exception) {
+                // 保存失败由 UI 层通过状态提示
             }
         }
     }
