@@ -30,7 +30,7 @@ class RoomServerRepository @Inject constructor(
             list.map {
                 ServerListItem(
                     id = it.id,
-                    name = it.name,
+                    name = it.alias,
                     endpoint = "${it.host}:${it.port}",
                     isOnline = null,
                     sshLatencyMs = null,
