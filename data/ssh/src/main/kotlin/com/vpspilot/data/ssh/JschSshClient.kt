@@ -5,6 +5,8 @@ import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
 import com.vpspilot.core.model.CollectError
+import com.vpspilot.data.ssh.session.JschSftpSession
+import com.vpspilot.data.ssh.session.JschShellSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
