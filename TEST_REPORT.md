@@ -238,3 +238,48 @@ OK (17 tests)
 ---
 
 **本报告中所有 ✅ 均为实际执行结果，无推测成分。**
+
+---
+
+## 2026-12-17 — 全面审计（CI #36）
+
+### 构建产物
+
+| 产物 | 大小 | 状态 |
+|---|---|---|
+| vps-pilot-debug-apk | 42.08 MB | ✅ success |
+| vps-pilot-release-apk | 20.32 MB | ✅ success（未签名） |
+| unit-test-report | — | ✅ 194/194 |
+
+### R8 混淆验证
+
+- dex 数量：**22 → 1**（`classes.dex` 2.8 MB）
+- `lib/arm64-v8a/libgojni.so` 34.8 MB 保留
+- `resources.arsc` 302 KB
+
+### 单元测试（CI 实际执行）
+
+| 测试类 | 用例 | 失败 |
+|---|---|---|
+| TerminalBufferTest | 25 | 0 |
+| ProcParserTest | 22 | 0 |
+| LogSanitizerTest | 17 | 0 |
+| AlertEvaluatorTest | 17 | 0 |
+| AesGcmCryptoTest | 16 | 0 |
+| TerminalKeysTest | 14 | 0 |
+| BackoffAndPacingTest | 12 | 0 |
+| XrayConfigBuilderTest | 12 | 0 |
+| ErrorClassifierTest | 10 | 0 |
+| MetricAggregatorTest | 10 | 0 |
+| VpnStateTest | 10 | 0 |
+| SeriesSegmenterTest | 10 | 0 |
+| FormatTest | 9 | 0 |
+| IpInfoConsensusTest | 6 | 0 |
+| RemoteFileTest | 4 | 0 |
+| **合计** | **194** | **0** |
+
+### 集成测试 / 真机测试
+
+**均未执行** —— 本机无 Android 设备与模拟器。
+
+不能以单元测试代替真机验证。详见 AUDIT_REPORT.md 第六节。
