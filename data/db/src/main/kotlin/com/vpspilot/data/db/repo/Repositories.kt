@@ -106,6 +106,7 @@ private fun NodeEntity.toModel(): ProxyNode = ProxyNode(
     wsPath = wsPath,
     wsHost = wsHost,
     grpcServiceName = grpcServiceName,
+    vlessFlow = vlessFlow,
     allowInsecure = allowInsecure,
     portHopping = portHopping,
     upMbps = upMbps,

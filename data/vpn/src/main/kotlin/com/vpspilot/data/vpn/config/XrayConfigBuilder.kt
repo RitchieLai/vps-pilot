@@ -37,7 +37,8 @@ object XrayConfigBuilder {
         node: ProxyNode,
         credential: String,
         localSocksPort: Int,
-        logLevel: String = "warning"
+        logLevel: String = "warning",
+        systemTun: Boolean = false
     ): String {
         require(node.protocol != NodeProtocol.HYSTERIA2) {
             "Hysteria2 需 sing-box 内核，Xray 配置生成器不支持该协议"
@@ -47,6 +48,9 @@ object XrayConfigBuilder {
             append("{")
             append("\"log\":{\"loglevel\":\"").append(logLevel).append("\"},")
 
+            if (systemTun) {
+                append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}],""".trimStart())
+            } else {
             // 本地 SOCKS 入站
             append("\"inbounds\":[{")
             append("\"tag\":\"socks-in\",")
@@ -56,6 +60,7 @@ object XrayConfigBuilder {
             append("\"settings\":{\"auth\":\"noauth\",\"udp\":true}")
             append("}],")
 
+            }
             // 出站：目标节点
             append("\"outbounds\":[")
             append(buildOutbound(node, credential))
@@ -139,7 +144,10 @@ object XrayConfigBuilder {
     private fun vlessFlow(node: ProxyNode): String {
         val isTlsLike = node.security == NodeSecurity.TLS || node.security == NodeSecurity.REALITY
         val isRawTcp = node.transport == NodeTransport.TCP
-        return if (isTlsLike && isRawTcp) "xtls-rprx-vision" else ""
+        if (!isTlsLike || !isRawTcp) return ""
+        val flow = node.vlessFlow ?: "xtls-rprx-vision"
+        require(flow in setOf("", "xtls-rprx-vision", "xtls-rprx-vision-udp443"))
+        return flow
     }
 
     /**

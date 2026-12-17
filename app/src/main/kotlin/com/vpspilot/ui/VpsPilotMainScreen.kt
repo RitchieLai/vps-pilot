@@ -158,6 +158,14 @@ fun VpsPilotMainScreen(
                 val testing by vm.isTestingAll.collectAsStateWithLifecycle()
                 val selectedNode by vm.selectedNodeId.collectAsStateWithLifecycle()
                 val proxyOnly = vpnState is com.vpspilot.core.model.VpnState.ProxyOnly
+                val activeId by com.vpspilot.data.vpn.service.VpsPilotVpnService.activeId.collectAsStateWithLifecycle()
+                val failure by com.vpspilot.data.vpn.service.VpsPilotVpnService.failure.collectAsStateWithLifecycle()
+                val consent = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    if (result.resultCode == android.app.Activity.RESULT_OK) vm.toggleConnection()
+                    else vm.permissionDenied()
+                }
                 VpnScreen(
                     connectedNodeId = selectedNode,
                     proxyOnly = proxyOnly,
@@ -165,12 +173,16 @@ fun VpsPilotMainScreen(
                     isConnected = proxyOnly || vpnState is com.vpspilot.core.model.VpnState.Connected,
                     isTestingAll = testing,
                     onSelectNode = vm::selectNode,
-                    onToggleConnection = vm::toggleConnection,
+                    onToggleConnection = {
+                        val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol == "VLESS" })
+                            android.net.VpnService.prepare(context) else null
+                        if (request != null) consent.launch(request) else vm.toggleConnection()
+                    },
                     onTestAll = vm::testAll,
                     onAddNode = { navController.navigate("node_form") },
                     onImportNode = { navController.navigate("node_import") },
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
-                    nodeError = nodeError ?: (vpnState as? com.vpspilot.core.model.VpnState.Error)?.message
+                    nodeError = nodeError ?: failure ?: (vpnState as? com.vpspilot.core.model.VpnState.Error)?.message
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {

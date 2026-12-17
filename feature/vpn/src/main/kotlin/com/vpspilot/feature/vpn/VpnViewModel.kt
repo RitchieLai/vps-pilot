@@ -1,5 +1,6 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.data.vpn.service.VpsPilotVpnService
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.NodeCredentialResolver
@@ -28,42 +29,6 @@ class VpnViewModel @Inject constructor(
     private val credentialStore: com.vpspilot.core.security.CredentialStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
-
-    private val networkMonitor = com.vpspilot.data.vpn.network.NetworkMonitor(context)
-    private val reconnector = com.vpspilot.data.vpn.network.VpnReconnector(
-        engine = engine,
-        monitor = networkMonitor,
-        scope = viewModelScope
-    )
-
-    /** 网络切换提示（UI 可选展示） */
-    private val _networkMessage = MutableStateFlow<String?>(null)
-    val networkMessage: StateFlow<String?> = _networkMessage.asStateFlow()
-
-    init {
-        startNetworkReconnect()
-    }
-
-    /** 网络切换时自动重连（仅当已连接） */
-    private fun startNetworkReconnect() {
-        reconnector.start(
-            reconnect = {
-                val id = _connectedNodeId.value
-                if (id != null) {
-                    val node = nodeRepository.getNode(id)
-                    if (node != null) {
-                        engine.start(node, nodeRepository.credentialResolver())
-                    }
-                }
-            },
-            onReconnecting = { msg ->
-                _networkMessage.value = msg
-            },
-            onReconnected = {
-                _networkMessage.value = null
-            }
-        )
-    }
 
     private val _nodes = MutableStateFlow<List<NodeListItem>>(emptyList())
     val nodes: StateFlow<List<NodeListItem>> = _nodes.asStateFlow()
@@ -95,7 +60,10 @@ class VpnViewModel @Inject constructor(
             engine.state.collect { _vpnState.value = it }
         }
         viewModelScope.launch {
-            nodeRepository.observeNodes().collect { _nodes.value = it }
+            nodeRepository.observeNodes().collect { list ->
+                _nodes.value = list
+                _connectedNodeId.value = VpsPilotVpnService.activeId.value ?: _connectedNodeId.value?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
+            }
         }
     }
 
@@ -126,7 +94,8 @@ class VpnViewModel @Inject constructor(
                         realityShortId = n.realityShortId.ifBlank { null },
                         realityFingerprint = n.realityFingerprint.ifBlank { "chrome" },
                         wsPath = n.wsPath.ifBlank { null },
-                        wsHost = n.wsHost.ifBlank { null }
+                        wsHost = n.wsHost.ifBlank { null },
+                        vlessFlow = n.flow, grpcServiceName = n.serviceName
                     )
                     nodeDao.insert(entity)
                 } catch (e: Exception) {
@@ -178,7 +147,8 @@ class VpnViewModel @Inject constructor(
     val selectedNodeId = _connectedNodeId.asStateFlow()
 
     fun selectNode(id: Long) {
-        if (engine.isRunning()) {
+        if (id == _connectedNodeId.value) return
+        if (VpsPilotVpnService.activeId.value != null) {
             _nodeError.value = "请先停止当前代理再切换节点"
             return
         }
@@ -187,26 +157,22 @@ class VpnViewModel @Inject constructor(
     }
 
     /** 连接 / 断开 */
-    private var toggling = false
+    fun permissionDenied() { _nodeError.value = "未获得系统 VPN 授权" }
+
     fun toggleConnection() {
-        if (toggling) return
-        viewModelScope.launch {
-            toggling = true
-            _nodeError.value = null
-            try {
-                if (engine.isRunning()) {
-                    engine.stop()
-                } else {
-                    val node = _connectedNodeId.value?.let { nodeRepository.getNode(it) }
-                    if (node == null) _nodeError.value = "请先选择有效节点"
-                    else engine.start(node, nodeRepository.credentialResolver())
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _nodeError.value = "操作失败，请检查节点和凭据"
-            } finally {
-                toggling = false
+        _nodeError.value = null
+        val intent = android.content.Intent(context, VpsPilotVpnService::class.java)
+        try {
+            if (VpsPilotVpnService.activeId.value != null) {
+                context.startService(intent.setAction(VpsPilotVpnService.ACTION_DISCONNECT))
+                return
             }
+            val node = _nodes.value.firstOrNull { it.id == _connectedNodeId.value }
+            if (node == null) _nodeError.value = "请先选择节点"
+            else if (node.protocol != "VLESS") _nodeError.value = "当前仅支持 VLESS"
+            else context.startForegroundService(intent.putExtra("nodeId", node.id))
+        } catch (e: Exception) {
+            _nodeError.value = "系统未能启动 VPN（${e.javaClass.simpleName}）"
         }
     }
 
@@ -229,6 +195,7 @@ class VpnViewModel @Inject constructor(
     }
 
     private fun updateNodeLatency(nodeId: Long, result: NodeLatencyResult) {
+        if (!result.success) _nodeError.value = result.errorMessage ?: "测速未成功"
         _nodes.update { list ->
             list.map {
                 if (it.id == nodeId) it.copy(latencyMs = result.latencyMs, isOnline = result.success)

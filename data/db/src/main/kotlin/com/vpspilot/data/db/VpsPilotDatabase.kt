@@ -67,7 +67,7 @@ abstract class VpsPilotDatabase : RoomDatabase() {
 
     companion object {
         /** 数据库结构版本号；修改 Entity 后必须 +1 */
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
 
         const val DB_NAME = "vpspilot.db"
     }

@@ -189,4 +189,11 @@ class XrayConfigBuilderTest {
         assertTrue(json.contains("\"port\":20843"))
         assertTrue(json.contains("\"port\":10809"))
     }
+
+    @Test fun tunPreservesEmptyFlow() {
+        val json = XrayConfigBuilder.buildForNode(vlessRealityNode().copy(vlessFlow = ""), "fixture", 10808, systemTun = true)
+        assertTrue(json.contains("\"protocol\":\"tun\""))
+        assertFalse(json.contains("socks-in"))
+        assertTrue(json.contains("\"flow\":\"\""))
+    }
 }

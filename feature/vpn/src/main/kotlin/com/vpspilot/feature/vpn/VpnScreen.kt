@@ -216,7 +216,7 @@ private fun VpnStatusCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (proxyOnly) "仅本机代理 · 非系统 VPN" else if (isConnected) "已连接" else "未连接",
+                        text = if (proxyOnly) "仅本机代理 · 非系统 VPN" else if (isConnected) "VPN 已启动" else "未连接",
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -344,7 +344,7 @@ private fun NodeRow(
             Column(horizontalAlignment = Alignment.End) {
                 if (node.isOnline == false) {
                     Text(
-                        text = "离线",
+                        text = "测速失败",
                         style = MaterialTheme.typography.labelSmall,
                         color = StatusBad
                     )

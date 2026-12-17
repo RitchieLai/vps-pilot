@@ -78,6 +78,7 @@ data class ProxyNode(
     val wsHost: String? = null,
 
     /** gRPC 服务名 */
+    val vlessFlow: String? = null,
     val grpcServiceName: String? = null,
 
     /** 是否跳过证书校验（自签证书场景，仅限用户自有服务器） */

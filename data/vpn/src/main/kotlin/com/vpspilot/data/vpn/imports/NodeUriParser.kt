@@ -25,7 +25,9 @@ data class ParsedNodeUri(
     val wsHost: String = "",
 
     /** 原始 URI（用于报错时定位） */
-    val rawUri: String = ""
+    val rawUri: String = "",
+    val flow: String = "",
+    val serviceName: String = ""
 )
 
 /**
@@ -139,7 +141,9 @@ object NodeUriParser {
                 transport = transport,
                 wsPath = q["path"] ?: "/",
                 wsHost = q["host"] ?: "",
-                rawUri = uri
+                rawUri = uri,
+                flow = q["flow"].orEmpty(),
+                serviceName = q["serviceName"].orEmpty()
             )
         )
     }

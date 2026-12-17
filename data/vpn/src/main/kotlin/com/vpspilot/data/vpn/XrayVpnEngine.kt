@@ -90,7 +90,7 @@ class XrayVpnEngine(
             val configJson = XrayConfigBuilder.buildForNode(
                 node = node,
                 credential = credential,
-                localSocksPort = 10808
+                localSocksPort = 10808, systemTun = true
             )
 
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)
@@ -108,13 +108,13 @@ class XrayVpnEngine(
 
             // tunFd 由 VpsPilotVpnService 建立后通过参数注入；
             // 此处若无 TUN（例如仅做延迟测试），传 -1
-            val tunFd = VpsPilotVpnService.tunFd.value ?: -1
+            val tunFd = requireNotNull(VpsPilotVpnService.tunFd.value)
             ctrl.startLoop(configJson, tunFd)
             controller = ctrl
 
             // 4. 只有内核报告运行中，才认为已连接
             if (ctrl.isRunning) {
-                _state.value = if (tunFd < 0) VpnState.ProxyOnly(node.name) else VpnState.Connected(
+                _state.value = VpnState.Connected(
                     nodeName = node.name,
                     protocol = node.protocol.displayName,
                     connectedSince = System.currentTimeMillis()
@@ -194,7 +194,13 @@ class XrayVpnEngine(
                 nodeId = node.id,
                 latencyMs = null,
                 success = false,
-                errorMessage = "测速失败"
+                errorMessage = when {
+                    node.requiresSingBox -> "暂不支持 HY2"
+                    e.message.orEmpty().contains("timeout", true) || e.message.orEmpty().contains("deadline", true) -> "请求超时"
+                    e.message.orEmpty().contains("invalid status", true) -> "网站响应状态异常"
+                    e.message.orEmpty().contains("config", true) || e is IllegalArgumentException -> "节点配置不兼容"
+                    else -> "连接或握手失败，请核对传输方式与 Reality 参数"
+                }
             )
         }
     }
