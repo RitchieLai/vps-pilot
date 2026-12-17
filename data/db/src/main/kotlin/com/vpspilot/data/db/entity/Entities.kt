@@ -127,7 +127,19 @@ data class ServerMetricEntity(
 
     @ColumnInfo(name = "ssh_latency_ms")
     val sshLatencyMs: Int = 0
-)
+) {
+    /** 内存使用率（由用量与总量推导，不单独存储） */
+    val memUsagePercent: Float
+        get() = if (memTotalKb > 0) memUsedKb.toFloat() / memTotalKb * 100f else 0f
+
+    /** 磁盘使用率 */
+    val diskUsagePercent: Float
+        get() = if (diskTotalKb > 0) diskUsedKb.toFloat() / diskTotalKb * 100f else 0f
+
+    /** Swap 使用率 */
+    val swapUsagePercent: Float
+        get() = if (swapTotalKb > 0) swapUsedKb.toFloat() / swapTotalKb * 100f else 0f
+}
 
 /**
  * 节点分组。

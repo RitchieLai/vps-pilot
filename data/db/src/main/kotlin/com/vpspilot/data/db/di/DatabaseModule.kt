@@ -3,6 +3,8 @@ package com.vpspilot.data.db.di
 import android.content.Context
 import androidx.room.Room
 import com.vpspilot.data.db.VpsPilotDatabase
+import com.vpspilot.data.db.migration.Migrations
+import com.vpspilot.data.db.dao.HistoryDao
 import com.vpspilot.data.db.dao.IpHistoryDao
 import com.vpspilot.data.db.dao.NodeDao
 import com.vpspilot.data.db.dao.ServerDao
@@ -30,8 +32,9 @@ object DatabaseModule {
             VpsPilotDatabase::class.java,
             VpsPilotDatabase.DB_NAME
         )
-            // 迁移策略：待结构变更时在此追加 .addMigrations(MIGRATION_1_2)
-            // 严禁 fallbackToDestructiveMigration
+            // 迁移策略：按版本顺序追加迁移
+            // 严禁 fallbackToDestructiveMigration（会丢用户数据）
+            .addMigrations(*Migrations.ALL)
             .build()
 
     @Provides
@@ -42,4 +45,7 @@ object DatabaseModule {
 
     @Provides
     fun provideIpHistoryDao(db: VpsPilotDatabase): IpHistoryDao = db.ipHistoryDao()
+
+    @Provides
+    fun provideHistoryDao(db: VpsPilotDatabase): HistoryDao = db.historyDao()
 }
