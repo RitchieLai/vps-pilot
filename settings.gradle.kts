@@ -48,5 +48,6 @@ include(":data:vpn")
 // Features
 include(":feature:dashboard")
 include(":feature:servers")
+include(":feature:vpn")
 include(":feature:nettest")
 include(":feature:settings")

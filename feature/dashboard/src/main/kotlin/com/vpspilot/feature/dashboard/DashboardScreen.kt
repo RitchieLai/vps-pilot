@@ -1,75 +1,273 @@
 package com.vpspilot.feature.dashboard
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.vpspilot.core.design.theme.VpsPilotTheme
+import com.vpspilot.core.design.theme.Spacing
+import com.vpspilot.core.ui.component.ConnectionFailedState
 import com.vpspilot.core.ui.component.EmptyState
-import com.vpspilot.feature.dashboard.R
+import com.vpspilot.core.ui.component.LoadingState
+import com.vpspilot.core.ui.component.NetworkErrorState
+import com.vpspilot.core.ui.component.OnlineStatus
+import com.vpspilot.core.model.DashboardData
+import com.vpspilot.core.model.UiState
+import com.vpspilot.core.model.VpnUiState
 
 /**
- * Dashboard 首页看板。
+ * 首页。
  *
- * 当前阶段：空状态展示。
- * 实际指标采集将在阶段 3 接入 SSH 数据后实现。
+ * 布局（自上而下）：
+ * 1. 顶部：服务器名 + 下拉切换 + 在线状态 + 刷新
+ * 2. VPN 连接卡片
+ * 3. CPU / 内存 / 磁盘 三环
+ * 4. 实时网络折线图
+ * 5. 常用网站延迟
+ * 6. 快捷操作
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    state: DashboardUiState = remember { DashboardUiState() },
+    onEvent: (DashboardEvent) -> Unit = {}
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.dashboard_title)) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
+    Column(modifier = modifier.fillMaxSize()) {
+        DashboardTopBar(
+            state = state,
+            onEvent = onEvent
+        )
+
+        when (val ds = state.dataState) {
+            is UiState.Loading -> LoadingState()
+            is UiState.Empty -> EmptyState(
+                title = "还没有服务器",
+                description = "前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。"
+            )
+            is UiState.Error -> {
+                if (ds.isNetworkError) {
+                    NetworkErrorState(
+                        description = ds.message,
+                        onRetry = { onEvent(DashboardEvent.Refresh) }
+                    )
+                } else if (ds.isPermissionDenied) {
+                    com.vpspilot.core.ui.component.PermissionDeniedState(
+                        description = ds.message
+                    )
+                } else {
+                    ConnectionFailedState(
+                        description = ds.message,
+                        onRetry = { onEvent(DashboardEvent.Refresh) }
+                    )
+                }
+            }
+            is UiState.Success -> {
+                DashboardContent(
+                    data = ds.data,
+                    state = state,
+                    onEvent = onEvent
                 )
-            )
+            }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+    }
+}
+
+/**
+ * 顶部栏：服务器切换 + 状态 + 刷新。
+ */
+@Composable
+private fun DashboardTopBar(
+    state: DashboardUiState,
+    onEvent: (DashboardEvent) -> Unit
+) {
+    val data = (state.dataState as? UiState.Success)?.data
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.xl, vertical = Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 服务器名 + 下拉
+        Box(modifier = Modifier.weight(1f)) {
+            TextButton(
+                onClick = {
+                    onEvent(DashboardEvent.ToggleServerMenu(!state.isServerMenuExpanded))
+                },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = data?.serverName ?: "选择服务器",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "切换服务器",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OnlineStatus(online = data?.isOnline)
+                        if (!data?.serverEndpoint.isNullOrEmpty()) {
+                            Text(
+                                text = data?.serverEndpoint ?: "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            DropdownMenu(
+                expanded = state.isServerMenuExpanded,
+                onDismissRequest = {
+                    onEvent(DashboardEvent.ToggleServerMenu(false))
+                }
+            ) {
+                state.availableServers.forEach { srv ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                com.vpspilot.core.ui.component.StatusDot(
+                                    color = com.vpspilot.core.design.theme.statusColor(srv.isOnline),
+                                    size = 7
+                                )
+                                Text(srv.name)
+                            }
+                        },
+                        onClick = {
+                            onEvent(DashboardEvent.SelectServer(srv.id))
+                            onEvent(DashboardEvent.ToggleServerMenu(false))
+                        }
+                    )
+                }
+            }
+        }
+
+        // 刷新按钮
+        IconButton(
+            onClick = { onEvent(DashboardEvent.Refresh) },
+            enabled = !state.isRefreshing
         ) {
-            EmptyState(
-                title = stringResource(R.string.dashboard_empty_title),
-                description = stringResource(R.string.dashboard_empty_desc)
-            )
+            if (state.isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "刷新",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
 
-@Preview(name = "Dashboard - Dark", showBackground = true)
+/**
+ * 首页滚动内容区。
+ */
 @Composable
-private fun DashboardScreenPreview() {
-    VpsPilotTheme(themeMode = com.vpspilot.core.design.theme.ThemeMode.DARK) {
-        DashboardScreen()
-    }
-}
+private fun DashboardContent(
+    data: DashboardData,
+    state: DashboardUiState,
+    onEvent: (DashboardEvent) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Spacing.xl,
+            end = Spacing.xl,
+            top = Spacing.sm,
+            bottom = Spacing.large
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        // 1. VPN 连接卡片
+        item {
+            VpnConnectionCard(
+                vpnState = data.vpnState,
+                onToggle = { onEvent(DashboardEvent.ToggleVpnConnection) }
+            )
+        }
 
-@Preview(name = "Dashboard - Light", showBackground = true)
-@Composable
-private fun DashboardScreenLightPreview() {
-    VpsPilotTheme(themeMode = com.vpspilot.core.design.theme.ThemeMode.LIGHT) {
-        DashboardScreen()
+        // 2. CPU / 内存 / 磁盘 三环
+        item {
+            ResourceRingCard(data = data)
+        }
+
+        // 3. 实时网络折线图
+        item {
+            NetworkChartCard(data = data)
+        }
+
+        // 4. 常用网站延迟
+        item {
+            SiteLatencyCard(
+                sites = data.siteLatencies,
+                isTesting = state.isTestingSites,
+                onRetest = { onEvent(DashboardEvent.RetestSites) }
+            )
+        }
+
+        // 5. 快捷操作
+        item {
+            QuickActionsRow(
+                onTerminal = { onEvent(DashboardEvent.OpenTerminal) },
+                onFiles = { onEvent(DashboardEvent.OpenFiles) },
+                onDiagnostics = { onEvent(DashboardEvent.OpenDiagnostics) },
+                onLogs = { onEvent(DashboardEvent.OpenLogs) }
+            )
+        }
     }
 }

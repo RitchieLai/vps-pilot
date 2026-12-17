@@ -10,6 +10,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -22,13 +23,22 @@ import com.vpspilot.feature.dashboard.DashboardScreen
 import com.vpspilot.feature.nettest.NetTestScreen
 import com.vpspilot.feature.servers.ServersScreen
 import com.vpspilot.feature.settings.SettingsScreen
+import com.vpspilot.feature.vpn.VpnScreen
 import com.vpspilot.navigation.TopLevelDestination
 
 /**
  * 应用主界面：底部导航 + 导航图。
+ *
+ * 五个目的地：首页 / 服务器 / VPN / 测速 / 我的。
+ *
+ * @param demo 演示数据提供者。Debug 构建传 [DebugDemoDataProvider]，
+ *             Release 传 [ReleaseDemoDataProvider]（返回空数据）。
  */
 @Composable
-fun VpsPilotMainScreen(modifier: Modifier = Modifier) {
+fun VpsPilotMainScreen(
+    modifier: Modifier = Modifier,
+    demo: DemoDataProvider = ReleaseDemoDataProvider
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -48,7 +58,6 @@ fun VpsPilotMainScreen(modifier: Modifier = Modifier) {
                         selected = selected,
                         onClick = {
                             navController.navigate(destination.route) {
-                                // 避免重复入栈，保持单一目的地
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -81,14 +90,13 @@ fun VpsPilotMainScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
-                DashboardScreen()
+                DashboardScreen(state = demo.dashboardState() ?: defaultEmptyDashboard())
             }
             composable(TopLevelDestination.SERVERS.route) {
-                ServersScreen()
+                ServersScreen(servers = demo.servers())
             }
             composable(TopLevelDestination.VPN.route) {
-                // VPN 页面在阶段 6 实现；此处给出明确占位，避免空白屏
-                VpnPlaceholderScreen()
+                VpnScreen(nodes = demo.nodes())
             }
             composable(TopLevelDestination.NETTEST.route) {
                 NetTestScreen()
@@ -99,3 +107,8 @@ fun VpsPilotMainScreen(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Release 或无数据时的首页默认状态（显示空态） */
+@Composable
+private fun defaultEmptyDashboard(): com.vpspilot.feature.dashboard.DashboardUiState =
+    remember { com.vpspilot.feature.dashboard.DashboardUiState() }

@@ -80,6 +80,7 @@ dependencies {
     implementation(project(":data:vpn"))
     implementation(project(":feature:dashboard"))
     implementation(project(":feature:servers"))
+    implementation(project(":feature:vpn"))
     implementation(project(":feature:nettest"))
     implementation(project(":feature:settings"))
 

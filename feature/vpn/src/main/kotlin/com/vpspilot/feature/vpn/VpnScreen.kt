@@ -1,0 +1,335 @@
+package com.vpspilot.feature.vpn
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.vpspilot.core.design.theme.Corners
+import com.vpspilot.core.design.theme.Spacing
+import com.vpspilot.core.design.theme.StatusBad
+import com.vpspilot.core.design.theme.StatusGood
+import com.vpspilot.core.design.theme.StatusWarn
+import com.vpspilot.core.design.theme.latencyColor
+import com.vpspilot.core.model.NodeListItem
+import com.vpspilot.core.ui.component.EmptyState
+import com.vpspilot.core.ui.component.StatusDot
+import com.vpspilot.core.ui.component.TagChip
+import com.vpspilot.core.ui.component.VpsCard
+
+/**
+ * VPN 节点页。
+ *
+ * 交互参考 v2rayNG / Clash Meta：
+ * - 顶部连接状态卡（当前节点、连接开关）
+ * - 节点列表（协议标签、地区、延迟、选中态）
+ * - 一键批量测速
+ * - 添加节点 FAB
+ */
+@Composable
+fun VpnScreen(
+    modifier: Modifier = Modifier,
+    nodes: List<NodeListItem> = emptyList(),
+    connectedNodeId: Long? = null,
+    isConnected: Boolean = false,
+    isTestingAll: Boolean = false,
+    onSelectNode: (Long) -> Unit = {},
+    onToggleConnection: () -> Unit = {},
+    onTestAll: () -> Unit = {},
+    onAddNode: () -> Unit = {}
+) {
+    val current = nodes.firstOrNull { it.id == connectedNodeId }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddNode,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "添加节点")
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // 顶部标题
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.xl, vertical = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "VPN 节点",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                IconButton(onClick = onTestAll, enabled = !isTestingAll) {
+                    if (isTestingAll) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Speed,
+                            contentDescription = "批量测速",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // 连接状态卡
+            VpnStatusCard(
+                node = current,
+                isConnected = isConnected,
+                onToggle = onToggleConnection,
+                modifier = Modifier.padding(horizontal = Spacing.xl)
+            )
+
+            Spacer(Modifier.height(Spacing.lg))
+
+            if (nodes.isEmpty()) {
+                EmptyState(
+                    title = "暂无节点",
+                    description = "支持手动添加、URI 导入、剪贴板导入和二维码扫描。",
+                    actionText = "添加节点",
+                    onAction = onAddNode
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = Spacing.xl, end = Spacing.xl, bottom = 96.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    items(nodes, key = { it.id }) { node ->
+                        NodeRow(
+                            node = node,
+                            isCurrent = node.id == connectedNodeId,
+                            onClick = { onSelectNode(node.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 顶部连接状态卡。
+ */
+@Composable
+private fun VpnStatusCard(
+    node: NodeListItem?,
+    isConnected: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    VpsCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(
+                        color = if (isConnected) StatusGood else StatusWarn,
+                        size = 9
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isConnected) "已连接" else "未连接",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = node?.name ?: "未选择节点",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (node != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TagChip(text = node.protocol, color = MaterialTheme.colorScheme.primary)
+                        if (node.region.isNotEmpty()) {
+                            TagChip(
+                                text = node.region,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onToggle,
+                shape = RoundedCornerShape(50),
+                color = if (isConnected) StatusGood.copy(alpha = 0.15f)
+                else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                border = BorderStroke(
+                    1.dp,
+                    if (isConnected) StatusGood.copy(alpha = 0.4f)
+                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                )
+            ) {
+                Box(
+                    modifier = Modifier.size(54.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PowerSettingsNew,
+                        contentDescription = if (isConnected) "断开" else "连接",
+                        tint = if (isConnected) StatusGood else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 单个节点行。
+ */
+@Composable
+private fun NodeRow(
+    node: NodeListItem,
+    isCurrent: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(Corners.medium),
+        color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (isCurrent) 1.5.dp else 1.dp,
+            color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            else MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 地区徽标
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(Corners.small))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = node.region.ifEmpty { "??" },
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(Modifier.width(Spacing.lg))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = node.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isCurrent) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "当前选中",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                TagChip(
+                    text = node.protocol,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            // 延迟
+            Column(horizontalAlignment = Alignment.End) {
+                if (node.isOnline == false) {
+                    Text(
+                        text = "离线",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = StatusBad
+                    )
+                } else {
+                    Text(
+                        text = node.latencyMs?.let { "$it" } ?: "—",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = latencyColor(node.latencyMs)
+                    )
+                    Text(
+                        text = "ms",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
