@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.vpspilot.data.db.VpsPilotDatabase
 import com.vpspilot.data.db.migration.Migrations
+import com.vpspilot.data.db.dao.AlertEventDao
 import com.vpspilot.data.db.dao.HistoryDao
 import com.vpspilot.data.db.dao.IpHistoryDao
 import com.vpspilot.data.db.dao.NodeDao
@@ -48,4 +49,7 @@ object DatabaseModule {
 
     @Provides
     fun provideHistoryDao(db: VpsPilotDatabase): HistoryDao = db.historyDao()
+
+    @Provides
+    fun provideAlertEventDao(db: VpsPilotDatabase): AlertEventDao = db.alertEventDao()
 }

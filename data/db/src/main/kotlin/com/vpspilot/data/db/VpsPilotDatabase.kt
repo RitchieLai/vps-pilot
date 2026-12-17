@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.vpspilot.data.db.converter.Converters
+import com.vpspilot.data.db.dao.AlertEventDao
 import com.vpspilot.data.db.dao.HistoryDao
 import com.vpspilot.data.db.dao.IpHistoryDao
 import com.vpspilot.data.db.dao.NodeDao
@@ -62,6 +63,7 @@ abstract class VpsPilotDatabase : RoomDatabase() {
     abstract fun nodeDao(): NodeDao
     abstract fun ipHistoryDao(): IpHistoryDao
     abstract fun historyDao(): HistoryDao
+    abstract fun alertEventDao(): AlertEventDao
 
     companion object {
         /** 数据库结构版本号；修改 Entity 后必须 +1 */

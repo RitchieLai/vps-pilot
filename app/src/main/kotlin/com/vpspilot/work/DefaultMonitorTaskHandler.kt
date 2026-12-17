@@ -27,7 +27,8 @@ import javax.inject.Singleton
 class DefaultMonitorTaskHandler @Inject constructor(
     private val collector: MetricsCollector,
     private val serverRepository: ServerRepository,
-    private val serverDao: ServerDao
+    private val serverDao: ServerDao,
+    private val alertCoordinator: com.vpspilot.data.db.alert.AlertCoordinator
 ) : MonitorTaskHandler {
 
     override suspend fun runOnce() {
@@ -57,6 +58,15 @@ class DefaultMonitorTaskHandler @Inject constructor(
                     sshLatencyMs = 0
                 )
             )
+
+            // 告警判定：把快照交给串联器，命中规则会发通知
+            runCatching {
+                alertCoordinator.onSnapshot(
+                    snapshot = s,
+                    serverId = target.id,
+                    nowMs = System.currentTimeMillis()
+                )
+            }
         }
     }
 }

@@ -95,7 +95,7 @@ object DefaultAlertRules {
  * 3. 处理冷却时间（同一规则避免重复告警）
  * 4. 判断恢复
  */
-class AlertEvaluator {
+class AlertEvaluator @javax.inject.Inject constructor() {
 
     /**
      * 判定结果。
