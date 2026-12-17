@@ -28,6 +28,10 @@ class ServersViewModel @Inject constructor(
     private val _selectedId = MutableStateFlow<Long?>(null)
     val selectedId: StateFlow<Long?> = _selectedId.asStateFlow()
 
+    /** 服务器保存错误信息（供 UI 提示） */
+    private val _serverError = MutableStateFlow<String?>(null)
+    val serverError: StateFlow<String?> = _serverError.asStateFlow()
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -73,8 +77,10 @@ class ServersViewModel @Inject constructor(
                 } else {
                     serverDao.insert(entity)
                 }
+                _serverError.value = null
             } catch (e: Exception) {
-                // 保存失败由 UI 层通过状态提示
+                android.util.Log.e("ServersViewModel", "保存服务器失败: ${e.javaClass.simpleName}: ${e.message}", e)
+                _serverError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
             }
         }
     }

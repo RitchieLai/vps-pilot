@@ -119,6 +119,7 @@ fun VpsPilotMainScreen(
                 val refreshing by vm.isRefreshing.collectAsStateWithLifecycle()
                 val svm: SettingsViewModel = hiltViewModel()
                 val settings by svm.settings.collectAsStateWithLifecycle()
+                val serverError by vm.serverError.collectAsStateWithLifecycle()
                 ServersScreen(
                     servers = servers,
                     selectedId = selected,
@@ -126,12 +127,14 @@ fun VpsPilotMainScreen(
                     privacyMode = settings.privacyMode,
                     onSelect = vm::select,
                     onAdd = { navController.navigate("server_form") },
-                    onRefresh = vm::refresh
+                    onRefresh = vm::refresh,
+                    serverError = serverError
                 )
             }
             composable(TopLevelDestination.VPN.route) {
                 val vm: VpnViewModel = hiltViewModel()
                 val nodes by vm.nodes.collectAsStateWithLifecycle()
+                val nodeError by vm.nodeError.collectAsStateWithLifecycle()
                 val vpnState by vm.vpnState.collectAsStateWithLifecycle()
                 val testing by vm.isTestingAll.collectAsStateWithLifecycle()
                 VpnScreen(
@@ -143,7 +146,8 @@ fun VpsPilotMainScreen(
                     onTestAll = vm::testAll,
                     onAddNode = { navController.navigate("node_form") },
                     onImportNode = { navController.navigate("node_import") },
-                    onOpenSubscriptions = { navController.navigate("subscriptions") }
+                    onOpenSubscriptions = { navController.navigate("subscriptions") },
+                    nodeError = nodeError
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {

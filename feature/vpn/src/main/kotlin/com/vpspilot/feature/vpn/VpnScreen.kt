@@ -74,7 +74,8 @@ fun VpnScreen(
     onTestAll: () -> Unit = {},
     onAddNode: () -> Unit = {},
     onImportNode: () -> Unit = {},
-    onOpenSubscriptions: () -> Unit = {}
+    onOpenSubscriptions: () -> Unit = {},
+    nodeError: String? = null
 ) {
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
@@ -152,12 +153,22 @@ fun VpnScreen(
             Spacer(Modifier.height(Spacing.lg))
 
             if (nodes.isEmpty()) {
-                EmptyState(
-                    title = "暂无节点",
-                    description = "支持手动添加、URI 导入、剪贴板导入和二维码扫描。",
-                    actionText = "添加节点",
-                    onAction = onAddNode
-                )
+                Column {
+                    if (nodeError != null) {
+                        Text(
+                            text = nodeError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = Spacing.xl)
+                        )
+                    }
+                    EmptyState(
+                        title = "暂无节点",
+                        description = "支持手动添加、URI 导入、剪贴板导入和二维码扫描。",
+                        actionText = "添加节点",
+                        onAction = onAddNode
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

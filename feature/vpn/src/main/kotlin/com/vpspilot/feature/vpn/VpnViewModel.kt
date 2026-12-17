@@ -76,6 +76,12 @@ class VpnViewModel @Inject constructor(
 
     private val _connectedNodeId = MutableStateFlow<Long?>(null)
 
+    /** 节点保存/导入的错误信息（供 UI 提示，之前异常被静默吞掉） */
+    private val _nodeError = MutableStateFlow<String?>(null)
+    val nodeError: StateFlow<String?> = _nodeError.asStateFlow()
+
+    fun clearNodeError() { _nodeError.value = null }
+
     init {
         // 订阅引擎状态（真实状态，不自己编造）
         viewModelScope.launch {
@@ -116,7 +122,9 @@ class VpnViewModel @Inject constructor(
                     )
                     nodeDao.insert(entity)
                 } catch (e: Exception) {
-                    // 单条失败不阻断其余
+                    // 不静默吞掉：记录并暴露给 UI
+                    android.util.Log.e("VpnViewModel", "导入节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
+                    _nodeError.value = "导入失败：${e.message ?: e.javaClass.simpleName}"
                 }
             }
         }
@@ -150,7 +158,10 @@ class VpnViewModel @Inject constructor(
                 } else {
                     nodeDao.insert(entity)
                 }
+                _nodeError.value = null
             } catch (e: Exception) {
+                android.util.Log.e("VpnViewModel", "保存节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
+                _nodeError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
             }
         }
     }

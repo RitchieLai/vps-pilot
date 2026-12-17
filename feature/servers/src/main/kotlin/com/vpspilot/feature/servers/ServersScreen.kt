@@ -58,7 +58,8 @@ fun ServersScreen(
     privacyMode: Boolean = false,
     onSelect: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    serverError: String? = null
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,12 +108,22 @@ fun ServersScreen(
             }
 
             if (servers.isEmpty()) {
-                EmptyState(
-                    title = "暂无服务器",
-                    description = "添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。",
-                    actionText = "添加服务器",
-                    onAction = onAdd
-                )
+                Column {
+                    if (serverError != null) {
+                        Text(
+                            text = serverError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = Spacing.xl)
+                        )
+                    }
+                    EmptyState(
+                        title = "暂无服务器",
+                        description = "添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。",
+                        actionText = "添加服务器",
+                        onAction = onAdd
+                    )
+                }
             } else {
                 // 按分组组织
                 val grouped = servers.groupBy { it.groupName }
