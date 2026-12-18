@@ -38,7 +38,8 @@ object XrayConfigBuilder {
         credential: String,
         localSocksPort: Int,
         logLevel: String = "warning",
-        systemTun: Boolean = false
+        systemTun: Boolean = false,
+        proxyDomains: List<String>? = null
     ): String {
         require(node.protocol != NodeProtocol.HYSTERIA2) {
             "Hysteria2 需 sing-box 内核，Xray 配置生成器不支持该协议"
@@ -48,7 +49,18 @@ object XrayConfigBuilder {
             append("{")
             append("\"log\":{\"loglevel\":\"").append(logLevel).append("\"},")
 
-            if (systemTun) {
+            if (proxyDomains != null) {
+                require(systemTun && proxyDomains.isNotEmpty())
+                val safe = Regex("[a-z0-9.-]+")
+                val domains = proxyDomains.joinToString(",") {
+                    require(safe.matches(it))
+                    "\"domain:$it\""
+                }
+                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"]}}],""")
+                append(""""routing":{"domainStrategy":"AsIs","rules":[""")
+                append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
+                append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}]},""")
+            } else if (systemTun) {
                 append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}],""".trimStart())
             } else {
             // 本地 SOCKS 入站
@@ -63,6 +75,8 @@ object XrayConfigBuilder {
             }
             // 出站：目标节点
             append("\"outbounds\":[")
+            // Xray uses the first outbound for unmatched traffic.
+            if (proxyDomains != null) append("""{"tag":"direct","protocol":"freedom","settings":{}},""")
             append(buildOutbound(node, credential))
             append("]")
             append("}")

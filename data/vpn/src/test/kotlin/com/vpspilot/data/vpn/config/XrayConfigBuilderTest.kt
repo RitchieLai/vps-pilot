@@ -17,6 +17,21 @@ import org.junit.Test
  */
 class XrayConfigBuilderTest {
 
+    @Test fun rulesAreOptInForTunAndNeverAffectProbes() {
+        val node = vlessRealityNode()
+        val rules = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = true,
+            proxyDomains = listOf("youtube.com", "googlevideo.com"))
+        assertTrue(rules.contains("\"outbounds\":[{\"tag\":\"direct\""))
+        assertTrue(rules.contains("\"domain:youtube.com\",\"domain:googlevideo.com\""))
+        assertTrue(rules.contains("\"sniffing\":{\"enabled\":true"))
+        assertTrue(rules.contains("\"port\":\"53\",\"outboundTag\":\"proxy\""))
+        for (tun in listOf(true, false)) {
+            val config = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = tun)
+            assertFalse(config.contains("freedom"))
+            assertFalse(config.contains("routing"))
+        }
+    }
+
     private fun vlessRealityNode() = ProxyNode(
         name = "测试节点",
         protocol = NodeProtocol.VLESS,

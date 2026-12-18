@@ -29,6 +29,8 @@ object VpnModule {
         @ApplicationContext context: Context
     ): VpnEngine {
         val dir = File(context.filesDir, "vpn").apply { mkdirs() }
-        return XrayVpnEngine(dir)
+        return XrayVpnEngine(dir) {
+            context.assets.open("gfw.txt").bufferedReader().use { it.readLines() }
+        }
     }
 }

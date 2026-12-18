@@ -38,7 +38,8 @@ import java.io.File
  * **绝不因用户点击就标为已连接**。
  */
 class XrayVpnEngine(
-    private val configDir: File
+    private val configDir: File,
+    private val loadDomains: () -> List<String>
 ) : VpnEngine {
 
     companion object {
@@ -90,7 +91,8 @@ class XrayVpnEngine(
             val configJson = XrayConfigBuilder.buildForNode(
                 node = node,
                 credential = credential,
-                localSocksPort = 10808, systemTun = true
+                localSocksPort = 10808, systemTun = true,
+                proxyDomains = if (routeMode == RouteMode.Rules) loadDomains() else null
             )
 
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)

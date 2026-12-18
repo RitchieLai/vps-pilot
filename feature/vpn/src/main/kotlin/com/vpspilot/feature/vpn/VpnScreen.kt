@@ -77,6 +77,7 @@ fun VpnScreen(
     onAddNode: () -> Unit = {},
     onImportNode: () -> Unit = {},
     onOpenSubscriptions: () -> Unit = {},
+    routeLocked: Boolean = false,
     nodeError: String? = null
 ) {
     val current = nodes.firstOrNull { it.id == connectedNodeId }
@@ -144,6 +145,31 @@ fun VpnScreen(
                 }
             }
 
+            val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vpn_route", 0)
+            val rules = androidx.compose.runtime.remember(prefs) {
+                androidx.compose.runtime.mutableStateOf(prefs.getBoolean("rules", true))
+            }
+            val locked = isConnected || routeLocked
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(true, false).forEach { useRules ->
+                    androidx.compose.material3.FilterChip(
+                        selected = rules.value == useRules,
+                        enabled = !locked,
+                        onClick = {
+                            prefs.edit().putBoolean("rules", useRules).apply()
+                            rules.value = useRules
+                        },
+                        label = { Text(if (useRules) "规则代理" else "全局代理") }
+                    )
+                }
+            }
+            Text(
+                (if (rules.value) "名单内域名及 VPN DNS 走代理，其余直连" else "VPN 接管的流量全部走代理") +
+                    (if (locked) " · 断开后可切换" else ""),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = Spacing.xl).padding(bottom = 8.dp)
+            )
             // 连接状态卡
             VpnStatusCard(
                 node = current,

@@ -45,6 +45,8 @@ class VpsPilotVpnService : VpnService() {
         failure.value = null
         val id = intent.getLongExtra("nodeId", -1)
         activeId.value = id
+        val rules = getSharedPreferences("vpn_route", 0).getBoolean("rules", true)
+        val mode = if (rules) com.vpspilot.core.model.RouteMode.Rules else com.vpspilot.core.model.RouteMode.Global
         task = scope.launch {
             try {
                 val node = requireNotNull(repo.getNode(id))
@@ -58,11 +60,11 @@ class VpsPilotVpnService : VpnService() {
                 val descriptor = checkNotNull(builder.establish())
                 tun = descriptor
                 tunFd.value = descriptor.fd
-                if (!engine.start(node, repo.credentialResolver())) {
+                if (!engine.start(node, repo.credentialResolver(), mode)) {
                     failure.value = (engine.state.value as? com.vpspilot.core.model.VpnState.Error)?.message ?: "内核未启动"
                     return@launch
                 }
-                updateNotification("系统 VPN 已启动 · VLESS")
+                updateNotification(if (rules) "系统 VPN 已启动 · 规则代理" else "系统 VPN 已启动 · 全局代理")
                 while (engine.isRunning()) delay(1500)
                 failure.value = "内核已停止"
             } catch (e: CancellationException) {

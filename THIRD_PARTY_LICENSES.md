@@ -103,3 +103,7 @@ LGPL-3.0: https://www.gnu.org/licenses/lgpl-3.0.txt
 2. **MIT (Bouncy Castle)**：保留版权与许可声明。
 3. **Apache-2.0**：保留 NOTICE 文件与版权声明。
 4. 本清单须在每次新增依赖时同步更新。
+
+## GFWList domain snapshot
+
+Unmodified data from https://github.com/Loyalsoldier/v2ray-rules-dat/blob/release/gfw.txt (Git blob 6daa1f487cf285dcf757c163aafcdc12191f3ab5), derived from https://github.com/gfwlist/gfwlist (LGPL-2.1, https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). Plain text in data/vpn/src/main/assets/gfw.txt.

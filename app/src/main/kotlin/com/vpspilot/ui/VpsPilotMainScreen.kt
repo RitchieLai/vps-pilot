@@ -179,6 +179,7 @@ fun VpsPilotMainScreen(
                     if (activeId == null) startOrStop()
                 }
                 VpnScreen(
+                    routeLocked = activeId != null,
                     connectedNodeId = selectedNode,
                     proxyOnly = proxyOnly,
                     nodes = nodes,

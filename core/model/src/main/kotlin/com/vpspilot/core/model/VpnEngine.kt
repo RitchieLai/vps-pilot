@@ -88,6 +88,7 @@ data class VpnHealth(
 sealed interface RouteMode {
     /** 全局代理：所有流量走 VPN */
     data object Global : RouteMode
+    data object Rules : RouteMode
 
     /** 仅指定应用走代理 */
     data class OnlyApps(val packages: List<String>) : RouteMode
