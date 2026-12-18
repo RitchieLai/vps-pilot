@@ -35,6 +35,8 @@ import kotlinx.coroutines.NonCancellable
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
+    private val pins: com.vpspilot.data.ssh.security.HostKeyStore,
+    private val saved: androidx.lifecycle.SavedStateHandle,
     private val ssh: com.vpspilot.data.ssh.SshClient,
     private val servers: com.vpspilot.core.model.ServerRepository,
     private val credentials: com.vpspilot.core.security.CredentialStore
@@ -42,14 +44,28 @@ class DashboardViewModel @Inject constructor(
     private val collector = MetricsCollector(ssh)
     private val _state = MutableStateFlow(DashboardUiState())
     val state = _state.asStateFlow()
-    private val selected = MutableStateFlow<Long?>(null)
+    private val selected = saved.getStateFlow<Long?>("serverId", null)
     private val revision = MutableStateFlow(0L)
     private var interval = RefreshInterval.DEFAULT
 
     fun onEvent(event: DashboardEvent) {
         when (event) {
             DashboardEvent.Refresh -> revision.update { it + 1 }
-            is DashboardEvent.SelectServer -> selected.value = event.serverId
+            is DashboardEvent.SelectServer -> {
+                val option = _state.value.availableServers.firstOrNull { it.id == event.serverId } ?: return
+                _state.update { it.copy(selectedServer = option, pendingKey = null, dataState = UiState.Loading, isRefreshing = true) }
+                if (selected.value == event.serverId) revision.update { it + 1 }
+                else saved["serverId"] = event.serverId
+            }
+            is DashboardEvent.Trust -> {
+                val key = event.key
+                if (_state.value.pendingKey != key || _state.value.selectedServer?.id != key.serverId) return
+                synchronized(pins) {
+                    if (pins.get(key.host, key.port) == null) pins.put(key.host, key.port, key.hex)
+                }
+                _state.update { it.copy(pendingKey = null) }
+                revision.update { it + 1 }
+            }
             is DashboardEvent.ToggleServerMenu -> _state.update { it.copy(isServerMenuExpanded = event.expanded) }
             else -> Unit
         }
@@ -60,24 +76,37 @@ class DashboardViewModel @Inject constructor(
     suspend fun monitor() {
         combine(servers.observeServers(), selected, revision) { list, id, generation ->
             _state.update { state -> state.copy(availableServers = list.map { ServerOption(it.id, it.name, it.isOnline) }) }
-            (list.firstOrNull { it.id == id } ?: list.firstOrNull()) to generation
-        }.distinctUntilChanged().collectLatest { (server, _) ->
+            Triple(list.firstOrNull { it.id == id } ?: list.firstOrNull(), generation, id)
+        }.distinctUntilChanged().collectLatest { (server, _, _) ->
             if (server == null) {
-                _state.update { it.copy(dataState = UiState.Empty, isRefreshing = false) }
+                _state.update { it.copy(selectedServer = null, pendingKey = null, dataState = UiState.Empty, isRefreshing = false) }
                 return@collectLatest
             }
             collector.reset()
-            _state.update { it.copy(dataState = UiState.Loading, isRefreshing = true) }
+            _state.update { it.copy(selectedServer = ServerOption(server.id, server.name, null),
+                pendingKey = null, dataState = UiState.Loading, isRefreshing = true) }
             try {
                 val secret = withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.get(server.credentialAlias) }
                 if (secret.isNullOrBlank()) return@collectLatest fail("无法读取服务器凭据")
-                when (val connection = ssh.connect(server.sshConfig(secret))) {
-                    is ConnectResult.HostKeyConfirmationRequired ->
-                        return@collectLatest fail("请先在服务器页打开 SSH 终端，核对主机指纹后再刷新。")
-                    is ConnectResult.Failure -> return@collectLatest fail(
-                        if (connection.error is com.vpspilot.core.model.CollectError.HostKeyMismatch)
-                            "主机指纹不匹配，已阻止登录。请点服务器卡片查看指纹并在 VPS 控制台核验。"
-                        else "SSH 连接失败 · ${connection.error.javaClass.simpleName}")
+                val config = try { server.sshConfig(secret) } catch (_: IllegalArgumentException) {
+                    return@collectLatest fail("主机指纹格式错误。请核实服务器 SSH 主机指纹后重新添加配置。")
+                }
+                when (val connection = ssh.connect(config)) {
+                    is ConnectResult.HostKeyConfirmationRequired -> {
+                        _state.update { it.copy(isRefreshing = false,
+                            dataState = UiState.Error("首次连接，核对主机指纹后即可开始监控"),
+                            pendingKey = DashboardKey(server.id, server.host, server.port, connection.keyType, connection.fingerprint)) }
+                        return@collectLatest
+                    }
+                    is ConnectResult.Failure -> {
+                        val error = connection.error
+                        if (error is com.vpspilot.core.model.CollectError.HostKeyMismatch) {
+                            val expected = error.expected?.let { com.vpspilot.core.model.HostFingerprint.display(it) }
+                            val actual = com.vpspilot.core.model.HostFingerprint.display(error.actual)
+                            return@collectLatest fail("服务器主机指纹不匹配，已阻止登录。请在 VPS 控制台核验。\n预期 $expected\n收到 $actual")
+                        }
+                        return@collectLatest fail("SSH 连接失败 · ${error.javaClass.simpleName}")
+                    }
                     ConnectResult.Success -> Unit
                 }
                 while (true) {

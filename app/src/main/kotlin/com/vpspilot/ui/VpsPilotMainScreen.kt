@@ -122,7 +122,7 @@ fun VpsPilotMainScreen(
                         DashboardEvent.RetestSites, DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
                         DashboardEvent.OpenTerminal -> {
                             val data = (state.dataState as? com.vpspilot.core.model.UiState.Success)?.data
-                            navController.navigate(data?.currentServerId?.let { "terminal/$it" } ?: TopLevelDestination.SERVERS.route)
+                            navController.navigate((state.selectedServer?.id ?: data?.currentServerId)?.let { "terminal/$it" } ?: TopLevelDestination.SERVERS.route)
                         }
                         DashboardEvent.OpenFiles, DashboardEvent.OpenLogs ->
                             android.widget.Toast.makeText(context, "此入口尚未实现", android.widget.Toast.LENGTH_SHORT).show()

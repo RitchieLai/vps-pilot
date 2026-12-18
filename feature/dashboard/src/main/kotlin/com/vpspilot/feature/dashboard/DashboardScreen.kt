@@ -78,7 +78,21 @@ fun DashboardScreen(
                 description = "前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。"
             )
             is UiState.Error -> {
-                if (ds.isNetworkError) {
+                val key = state.pendingKey
+                if (key != null) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.xl)) {
+                        Text(ds.message, style = MaterialTheme.typography.titleMedium)
+                        Text("${key.host}:${key.port} · ${key.type}", modifier = Modifier.padding(vertical = 12.dp))
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(com.vpspilot.core.model.HostFingerprint.display(key.hex))
+                        }
+                        Text("请通过 VPS 控制台独立核对同类型主机指纹。如不一致，请勿信任。",
+                            modifier = Modifier.padding(vertical = 16.dp))
+                        androidx.compose.material3.Button(onClick = { onEvent(DashboardEvent.Trust(key)) }) {
+                            Text("已核对并信任，开始监控")
+                        }
+                    }
+                } else if (ds.isNetworkError) {
                     NetworkErrorState(
                         description = ds.message,
                         onRetry = { onEvent(DashboardEvent.Refresh) }
@@ -132,7 +146,7 @@ private fun DashboardTopBar(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = data?.serverName ?: "选择服务器",
+                            text = state.selectedServer?.name ?: data?.serverName ?: "选择服务器",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.SemiBold,
@@ -181,7 +195,7 @@ private fun DashboardTopBar(
                                     color = com.vpspilot.core.design.theme.statusColor(srv.isOnline),
                                     size = 7
                                 )
-                                Text(srv.name)
+                                Text(if (srv.id == state.selectedServer?.id) "✓  ${srv.name}" else srv.name)
                             }
                         },
                         onClick = {
