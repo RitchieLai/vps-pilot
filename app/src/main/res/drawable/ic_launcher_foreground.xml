@@ -1,24 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- 盾牌轮廓 -->
-    <path
-        android:fillColor="#4A9EFF"
-        android:pathData="M54,28 L74,36 L74,56 C74,68 65,77 54,81 C43,77 34,68 34,56 L34,36 Z" />
-    <!-- 内部信号波纹 -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:pathData="M46,60 C46,55 50,51 54,51 C58,51 62,55 62,60" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:pathData="M41,65 C41,57 47,50 54,50 C61,50 67,57 67,65" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00DAF4" android:fillType="evenOdd"
+        android:pathData="M54,22 Q44,30 28,33 V54 Q28,72 54,86 Q80,72 80,54 V33 Q64,30 54,22 Z
+        M37,37 H71 Q74,37 74,40 V45 Q74,48 71,48 H37 Q34,48 34,45 V40 Q34,37 37,37 Z
+        M37,51 H71 Q74,51 74,54 V59 Q74,62 71,62 H37 Q34,62 34,59 V54 Q34,51 37,51 Z
+        M38,70 L54,65 L70,70 L61,75 L54,66 L47,75 Z M54,67 L57,79 L54,84 L51,79 Z" />
+    <path android:fillColor="#32F6AB" android:pathData="M38,42.5 a2.5,2.5 0,1 0,5 0 a2.5,2.5 0,1 0,-5 0 M38,56.5 a2.5,2.5 0,1 0,5 0 a2.5,2.5 0,1 0,-5 0" />
+    <path android:strokeColor="#00DAF4" android:strokeLineCap="round" android:strokeWidth="2.4"
+        android:pathData="M60,41 v3 M64,41 v3 M68,41 v3 M60,55 v3 M64,55 v3 M68,55 v3" />
 </vector>

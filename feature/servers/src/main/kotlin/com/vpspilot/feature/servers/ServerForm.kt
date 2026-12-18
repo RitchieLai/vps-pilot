@@ -112,6 +112,8 @@ object ServerFormValidator {
 
     fun normalizeKey(key: String) = key.removePrefix("\uFEFF").trim().replace("\r\n", "\n").replace('\r', '\n')
 
+        .replace("\\r\\n", "\n").replace("\\n", "\n").trim()
+
     fun readKey(input: java.io.InputStream): String {
         val buffer = ByteArray(65537)
         var size = 0

@@ -10,6 +10,12 @@ import org.junit.Test
  */
 class ServerFormValidatorTest {
 
+    @Test fun escapedClipboardNewlines() {
+        val key = "-----BEGIN OPENSSH PRIVATE KEY-----\nYWJj\n-----END OPENSSH PRIVATE KEY-----"
+        val pasted = "\uFEFF" + key.replace("\n", "\\r\\n") + "\\n"
+        assertEquals(key, ServerFormValidator.readKey(pasted.byteInputStream()))
+    }
+
     private fun valid() = ServerForm(
         alias = "香港-主力",
         host = "192.0.2.10",

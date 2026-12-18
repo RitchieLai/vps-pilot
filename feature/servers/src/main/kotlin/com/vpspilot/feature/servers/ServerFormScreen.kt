@@ -3,6 +3,7 @@ package com.vpspilot.feature.servers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -165,20 +166,57 @@ fun ServerFormScreen(
                     ) { Text(if (reading) "读取中…" else "从手机选择 SSH 私钥文件") }
                     Text("选择 id_ed25519、id_rsa 或 PEM 私钥，也可以在下方粘贴。公钥 .pub 留在服务器端。",
                         style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        enabled = !reading,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            try {
+                                val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                                val raw = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                                if (raw.isNullOrBlank()) {
+                                    keyError = "剪贴板没有可读取的文本，请重新复制私钥或选择文件。"
+                                } else {
+                                    require(raw.length <= 65536)
+                                    val key = ServerFormValidator.readKey(raw.byteInputStream())
+                                    form = form.copy(privateKey = key, passphrase = "")
+                                    keyError = null
+                                }
+                            } catch (e: ServerFormValidator.PublicKeySelected) {
+                                keyError = ServerFormValidator.PUBLIC_HINT
+                            } catch (e: IllegalArgumentException) {
+                                keyError = "未载入。请复制完整的 OpenSSH 或 PEM 私钥，包含 BEGIN 和 END 行，最大 64 KB。"
+                            } catch (e: Exception) {
+                                keyError = "无法读取剪贴板，请重新复制或选择文件。"
+                            }
+                        }
+                    ) { Text(if (form.privateKey.isEmpty()) "从剪贴板粘贴私钥" else "从剪贴板替换私钥") }
                     if (keyError != null) Text(keyError.orEmpty(), color = MaterialTheme.colorScheme.error)
                     if (ServerFormValidator.isPemLike(form.privateKey)) {
-                        Text("已载入私钥 · 保存后加密存储", color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = { form = form.copy(privateKey = "", passphrase = "") }) { Text("清除私钥") }
-                    } else FormTextField(
+                        Text("已载入私钥 · " + ServerFormValidator.normalizeKey(form.privateKey).lines().size + " 行",
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (form.privateKey.isNotEmpty()) {
+                        TextButton(enabled = !reading, onClick = {
+                            form = form.copy(privateKey = "", passphrase = "")
+                            keyError = null
+                        }) { Text("清除私钥") }
+                    }
+                    FormTextField(
+                        modifier = Modifier.heightIn(max = 144.dp),
                         label = "粘贴 SSH 私钥",
                         value = form.privateKey,
                         enabled = !reading,
                         isPassword = true,
                         keyboardType = KeyboardType.Password,
                         onValueChange = {
-                            val publicOnly = ServerFormValidator.isPublicKey(it)
-                            keyError = if (publicOnly) ServerFormValidator.PUBLIC_HINT else null
-                            form = form.copy(privateKey = if (publicOnly) "" else it)
+                            when {
+                                it.length > 65536 -> keyError = "私钥不能超过 64 KB"
+                                ServerFormValidator.isPublicKey(it) -> keyError = ServerFormValidator.PUBLIC_HINT
+                                else -> {
+                                    keyError = null
+                                    form = form.copy(privateKey = it, passphrase = "")
+                                }
+                            }
                         },
                         singleLine = false,
                         placeholder = "-----BEGIN OPENSSH PRIVATE KEY-----",
