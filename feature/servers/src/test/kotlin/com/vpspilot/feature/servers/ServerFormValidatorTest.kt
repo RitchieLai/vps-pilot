@@ -110,6 +110,14 @@ class ServerFormValidatorTest {
         assertTrue(e.size >= 4)   // 名称/主机/端口/用户名/密码 等
     }
 
+    @Test fun publicKeyNeedsMatchingPrivateKey() {
+        for (line in listOf("ssh-rsa AAAA", "ssh-ed25519 AAAA")) {
+            assertTrue(ServerFormValidator.isPublicKey(line))
+            assertTrue(runCatching { ServerFormValidator.readKey(line.byteInputStream()) }
+                .exceptionOrNull() is ServerFormValidator.PublicKeySelected)
+        }
+    }
+
     @Test fun keyFileNormalization() {
         val pem = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----"
         val input = ("\uFEFF" + pem.replace("\n", "\r\n") + "\r\n").byteInputStream()

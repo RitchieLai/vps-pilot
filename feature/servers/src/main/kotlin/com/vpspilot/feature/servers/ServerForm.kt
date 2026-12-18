@@ -85,6 +85,16 @@ object ServerFormValidator {
         return errors
     }
 
+    const val PUBLIC_HINT = "这是 SSH 公钥。请从最初生成密钥的设备导入配对私钥，如 id_rsa 或 id_ed25519（不带 .pub）。"
+
+    fun isPublicKey(input: String): Boolean {
+        val trimmed = input.removePrefix("\uFEFF").trimStart()
+        return trimmed.startsWith("ssh-rsa ") || trimmed.startsWith("ssh-ed25519 ") ||
+            trimmed.startsWith("ecdsa-sha2-") || trimmed.startsWith("-----BEGIN PUBLIC KEY-----")
+    }
+
+    class PublicKeySelected : IllegalArgumentException()
+
     /** 私钥粗略格式检查 */
     fun isPemLike(key: String): Boolean {
         val lines = normalizeKey(key).lines()
@@ -107,7 +117,9 @@ object ServerFormValidator {
             size += count
         }
         require(size < buffer.size)
-        return normalizeKey(String(buffer, 0, size, Charsets.UTF_8)).also { require(isPemLike(it)) }
+        val key = normalizeKey(String(buffer, 0, size, Charsets.UTF_8))
+        if (isPublicKey(key)) throw PublicKeySelected()
+        return key.also { require(isPemLike(it)) }
     }
 
     /** 主机地址粗检（IPv4 或域名，不校验可解析性） */

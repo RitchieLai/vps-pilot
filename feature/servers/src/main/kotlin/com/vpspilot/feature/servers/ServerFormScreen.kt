@@ -67,6 +67,8 @@ fun ServerFormScreen(
                     requireNotNull(context.contentResolver.openInputStream(uri)).use { ServerFormValidator.readKey(it) }
                 }
                 form = form.copy(privateKey = key)
+            } catch (e: ServerFormValidator.PublicKeySelected) {
+                keyError = ServerFormValidator.PUBLIC_HINT
             } catch (e: IllegalArgumentException) {
                 keyError = "请选择单个 OpenSSH 或 PEM 私钥（最大 64 KB），不要选择 .pub 公钥或 PPK。"
             } catch (e: Exception) {
@@ -173,10 +175,14 @@ fun ServerFormScreen(
                         enabled = !reading,
                         isPassword = true,
                         keyboardType = KeyboardType.Password,
-                        onValueChange = { keyError = null; form = form.copy(privateKey = it) },
+                        onValueChange = {
+                            val publicOnly = ServerFormValidator.isPublicKey(it)
+                            keyError = if (publicOnly) ServerFormValidator.PUBLIC_HINT else null
+                            form = form.copy(privateKey = if (publicOnly) "" else it)
+                        },
                         singleLine = false,
                         placeholder = "-----BEGIN OPENSSH PRIVATE KEY-----",
-                        error = if (showErrors) errors[FormField.PRIVATE_KEY] else null
+                        error = if (showErrors && keyError == null) errors[FormField.PRIVATE_KEY] else null
                     )
                     FormTextField(
                         label = "私钥口令 Passphrase（可选）", keyboardType = KeyboardType.Password,
