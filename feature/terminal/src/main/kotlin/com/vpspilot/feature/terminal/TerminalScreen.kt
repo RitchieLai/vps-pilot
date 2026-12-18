@@ -79,7 +79,7 @@ fun TerminalScreen(
                 TextButton(onClick = { onEvent(TerminalEvent.Disconnect) }) {
                     Text("断开")
                 }
-            } else if (state.errorMessage != null) {
+            } else if (!state.connecting && state.pendingKey == null) {
                 TextButton(onClick = { onEvent(TerminalEvent.Reconnect) }) {
                     Text("重连")
                 }
@@ -97,7 +97,7 @@ fun TerminalScreen(
                         onRetry = { onEvent(TerminalEvent.Reconnect) }
                     )
 
-                else -> TerminalView(buffer = state.buffer)
+                else -> androidx.compose.runtime.key(state.revision) { TerminalView(buffer = state.buffer) }
             }
         }
 
@@ -112,23 +112,32 @@ fun TerminalScreen(
             )
         }
 
-        // ── 隐藏输入框（承接软键盘） ──
-        // 用户通过系统键盘输入时，逐字符发到 PTY
-        BasicTextField(
-            value = inputText,
-            onValueChange = { newValue ->
-                // 只发送新增的字符
-                if (newValue.length > inputText.length) {
-                    onEvent(TerminalEvent.Input(newValue.substring(inputText.length)))
-                }
-                inputText = ""   // 立即清空（终端不回显输入缓冲）
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            singleLine = true
-        )
+        if (state.connected) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = inputText,
+                    onValueChange = { value ->
+                        if (value.isNotEmpty()) onEvent(TerminalEvent.Input(value))
+                        inputText = ""
+                    },
+                    modifier = Modifier.weight(1f).padding(12.dp),
+                    textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
+                    decorationBox = { field ->
+                        Box {
+                            Text("点此输入 SSH 命令", style = MaterialTheme.typography.bodySmall)
+                            field()
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSend = { onEvent(TerminalEvent.Input("\r")) }
+                    ),
+                    singleLine = true
+                )
+                TextButton(onClick = { onEvent(TerminalEvent.Input("\u007f")) }) { Text("退格") }
+                TextButton(onClick = { onEvent(TerminalEvent.Input("\r")) }) { Text("回车") }
+            }
+        }
     }
 }

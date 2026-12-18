@@ -16,6 +16,7 @@ import com.vpspilot.data.ssh.sshConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -99,7 +100,7 @@ class TerminalViewModel @Inject constructor(
                 }
                 if (result !is ConnectResult.Success) {
                     _state.update {
-                        it.copy(connecting = false, errorMessage = "连接失败：$result")
+                        it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = "连接失败：$result")
                     }
                     return@launch
                 }
@@ -121,13 +122,20 @@ class TerminalViewModel @Inject constructor(
                         withContext(Dispatchers.Main) {
                             _state.value.buffer.feed(bytes)
                             // 强制刷新（buffer 是可变对象，靠 state 变更触发重组）
-                            _state.update { it.copy() }
+                            _state.update { it.copy(revision = it.revision + 1) }
                         }
+                    }
+                    if (shell === session) {
+                        shell = null
+                        ssh.disconnect()
+                        _state.update { it.copy(connected = false, connectionStatus = "会话已结束") }
                     }
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                ssh.disconnect()
                 _state.update {
-                    it.copy(connecting = false, errorMessage = e.message ?: "连接异常")
+                    it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = "SSH 连接异常（${e.javaClass.simpleName}），请检查私钥格式与口令")
                 }
             }
         }
@@ -150,13 +158,15 @@ class TerminalViewModel @Inject constructor(
         }
     }
 
+    private val writes = kotlinx.coroutines.sync.Mutex()
+
     private fun sendText(text: String) {
         val ctrl = _state.value.ctrlActive
         val alt = _state.value.altActive
         viewModelScope.launch {
-            text.forEach { ch ->
-                val bytes = TerminalKeyComposer.compose(ch, ctrl, alt)
-                runCatching { shell?.write(bytes) }
+            writes.withLock {
+                if (!ctrl && !alt) shell?.write(text.toByteArray())
+                else text.forEach { ch -> shell?.write(TerminalKeyComposer.compose(ch, ctrl, alt)) }
             }
             // 修饰键用后即消
             if (ctrl || alt) _state.update { it.copy(ctrlActive = false, altActive = false) }
@@ -166,7 +176,7 @@ class TerminalViewModel @Inject constructor(
     private fun sendKey(key: TerminalKey) {
         val bytes = key.bytes ?: return
         viewModelScope.launch {
-            runCatching { shell?.write(bytes) }
+            writes.withLock { shell?.write(bytes) }
         }
     }
 

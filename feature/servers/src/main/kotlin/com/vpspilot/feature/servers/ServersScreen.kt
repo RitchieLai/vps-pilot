@@ -151,9 +151,9 @@ fun ServersScreen(
                                 server = server,
                                 selected = server.id == selectedId,
                                 privacyMode = privacyMode,
-                                onClick = { onSelect(server.id) }
+                                onClick = { onSelect(server.id); onTerminal(server.id) }
                             )
-                            TextButton(onClick = { onTerminal(server.id) }) { Text("SSH 终端") }
+                            TextButton(onClick = { onTerminal(server.id) }) { Text("连接 SSH 终端") }
                         }
                     }
                 }

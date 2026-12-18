@@ -143,7 +143,7 @@ fun VpsPilotMainScreen(
                     selectedId = selected,
                     isRefreshing = refreshing,
                     privacyMode = settings.privacyMode,
-                    onTerminal = { navController.navigate("terminal/$it") },
+                    onTerminal = { navController.navigate("terminal/$it") { launchSingleTop = true } },
                     onSelect = vm::select,
                     onAdd = { navController.navigate("server_form") },
                     onRefresh = vm::refresh,
