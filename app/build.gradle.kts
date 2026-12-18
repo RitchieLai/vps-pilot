@@ -58,7 +58,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".diagnostic4"
+            applicationIdSuffix = ".diagnostic5"
             isMinifyEnabled = false
         }
         release {
