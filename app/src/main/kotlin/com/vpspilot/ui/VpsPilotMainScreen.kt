@@ -343,7 +343,7 @@ fun VpsPilotMainScreen(
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { vm.confirmKey(false) },
                         title = { Text("首次连接 · 核对主机指纹") },
-                        text = { Text("${key.host}:${key.port} · ${key.type}\nSHA-256（十六进制）\n${key.fp}\n请通过服务器控制台独立核对后再信任。") },
+                        text = { Text("${key.host}:${key.port} · ${key.type}\n主机指纹\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\n请通过服务器控制台独立核对后再信任。") },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(true) }) { Text("已核对并信任") } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(false) }) { Text("取消") } }
                     )

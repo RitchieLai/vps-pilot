@@ -91,7 +91,11 @@ class TerminalViewModel @Inject constructor(
                     return@launch
                 }
 
-                val config = server.sshConfig(secret)
+                val config = try { server.sshConfig(secret) } catch (_: IllegalArgumentException) {
+                    _state.update { it.copy(connecting = false, connectionStatus = "配置错误",
+                        errorMessage = "服务器主机指纹格式错误。请使用 VPS 控制台核实的 SHA256 指纹重新添加。") }
+                    return@launch
+                }
                 val result = ssh.connect(config)
                 if (result is ConnectResult.HostKeyConfirmationRequired) {
                     _state.update { it.copy(connecting = false, connectionStatus = "等待确认",
@@ -100,7 +104,13 @@ class TerminalViewModel @Inject constructor(
                 }
                 if (result !is ConnectResult.Success) {
                     _state.update {
-                        it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = "连接失败：$result")
+                        val mismatch = (result as? ConnectResult.Failure)?.error as? com.vpspilot.core.model.CollectError.HostKeyMismatch
+                        val description = if (mismatch == null) "连接失败：$result" else {
+                            val expected = mismatch.expected?.let { pin -> com.vpspilot.core.model.HostFingerprint.display(pin) }
+                            val actual = com.vpspilot.core.model.HostFingerprint.display(mismatch.actual)
+                            "服务器身份不符，已阻止登录。请在 VPS 控制台核验主机密钥。\n预期 $expected\n收到 $actual"
+                        }
+                        it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = description)
                     }
                     return@launch
                 }

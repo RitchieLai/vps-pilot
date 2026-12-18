@@ -74,7 +74,10 @@ class DashboardViewModel @Inject constructor(
                 when (val connection = ssh.connect(server.sshConfig(secret))) {
                     is ConnectResult.HostKeyConfirmationRequired ->
                         return@collectLatest fail("请先在服务器页打开 SSH 终端，核对主机指纹后再刷新。")
-                    is ConnectResult.Failure -> return@collectLatest fail("SSH 连接失败 · ${connection.error.javaClass.simpleName}")
+                    is ConnectResult.Failure -> return@collectLatest fail(
+                        if (connection.error is com.vpspilot.core.model.CollectError.HostKeyMismatch)
+                            "主机指纹不匹配，已阻止登录。请点服务器卡片查看指纹并在 VPS 控制台核验。"
+                        else "SSH 连接失败 · ${connection.error.javaClass.simpleName}")
                     ConnectResult.Success -> Unit
                 }
                 while (true) {

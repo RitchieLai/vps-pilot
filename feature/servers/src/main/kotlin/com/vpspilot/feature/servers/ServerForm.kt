@@ -30,7 +30,7 @@ enum class AuthType(val displayName: String) {
  * 表单校验错误。
  */
 enum class FormField {
-    ALIAS, HOST, PORT, USERNAME, PASSWORD, PRIVATE_KEY, PASSPHRASE
+    ALIAS, HOST, PORT, USERNAME, PASSWORD, PRIVATE_KEY, PASSPHRASE, FINGERPRINT
 }
 
 /**
@@ -82,6 +82,10 @@ object ServerFormValidator {
             }
         }
 
+        if (form.hostKeyFingerprint.isNotBlank() &&
+            runCatching { com.vpspilot.core.model.HostFingerprint.hex(form.hostKeyFingerprint) }.isFailure) {
+            errors[FormField.FINGERPRINT] = "请填服务器主机密钥的 SHA256 指纹，不能填登录公钥或私钥"
+        }
         return errors
     }
 

@@ -199,7 +199,8 @@ fun ServerFormScreen(
                 label = "Host Key 指纹（可选）",
                 value = form.hostKeyFingerprint,
                 onValueChange = { form = form.copy(hostKeyFingerprint = it) },
-                helper = "留空则首次连接时确认。指纹变化会阻止连接并提示核验。"
+                error = errors[FormField.FINGERPRINT],
+                helper = "填写服务器主机指纹 SHA256:… 或 64 位十六进制。首次未填时需通过 VPS 控制台核验。"
             )
 
             FormSpacer(24)

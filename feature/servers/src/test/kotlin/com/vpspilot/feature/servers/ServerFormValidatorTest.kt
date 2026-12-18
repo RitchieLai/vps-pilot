@@ -127,4 +127,14 @@ class ServerFormValidatorTest {
             assertTrue(runCatching { ServerFormValidator.readKey(bad.byteInputStream()) }.isFailure)
         }
     }
+
+    @Test fun sshFingerprint() {
+        val fp = com.vpspilot.core.model.HostFingerprint
+        val hex = "ab".repeat(32)
+        val printed = fp.display(hex)
+        assertEquals(hex, fp.hex(printed))
+        assertEquals(hex, fp.hex(List(32) { "AB" }.joinToString(":")))
+        assertFalse(fp.hex("SHA256:" + printed.substringAfter(":").replaceFirstChar { it.uppercase() }) == hex)
+        assertTrue(runCatching { fp.hex("ssh-rsa AAAA") }.isFailure)
+    }
 }

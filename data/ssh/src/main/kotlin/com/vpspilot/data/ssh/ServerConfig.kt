@@ -15,5 +15,5 @@ fun ServerListItem.sshConfig(secret: String): SshConnectionConfig {
         else -> error("未知认证类型")
     }
     return SshConnectionConfig(host, port, username, auth,
-        expectedHostKeyFingerprint = pinnedFingerprint?.trim()?.lowercase()?.replace(":", ""))
+        expectedHostKeyFingerprint = pinnedFingerprint?.takeIf { it.isNotBlank() }?.let { com.vpspilot.core.model.HostFingerprint.hex(it) })
 }
