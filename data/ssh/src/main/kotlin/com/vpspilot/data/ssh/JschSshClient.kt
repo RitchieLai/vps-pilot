@@ -58,6 +58,9 @@ class JschSshClient(
 
                 val newSession = jsch.getSession(config.username, config.host, config.port)
 
+                if (config.auth is SshAuthMethod.PrivateKey) {
+                    newSession.setConfig("PreferredAuthentications", "publickey")
+                }
                 // 密码认证
                 if (config.auth is SshAuthMethod.Password) {
                     newSession.setPassword(config.auth.password.toByteArray(Charsets.UTF_8))

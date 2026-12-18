@@ -58,7 +58,7 @@ class ServersViewModel @Inject constructor(
                     form.password
                 } else {
                     // 私钥 + 可选口令，用换行连接保存
-                    form.privateKey + (form.passphrase.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: "")
+                    ServerFormValidator.normalizeKey(form.privateKey) + (form.passphrase.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: "")
                 }
                 credentialStore.put(alias, secret)
 

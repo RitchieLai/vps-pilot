@@ -109,4 +109,14 @@ class ServerFormValidatorTest {
         val e = ServerFormValidator.validate(ServerForm())
         assertTrue(e.size >= 4)   // 名称/主机/端口/用户名/密码 等
     }
+
+    @Test fun keyFileNormalization() {
+        val pem = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----"
+        val input = ("\uFEFF" + pem.replace("\n", "\r\n") + "\r\n").byteInputStream()
+        assertTrue(ServerFormValidator.readKey(input) == pem)
+        for (bad in listOf("ssh-ed25519 AAAA", pem + "\n" + pem, "X".repeat(65537),
+            pem.replace("END OPENSSH", "END RSA"))) {
+            assertTrue(runCatching { ServerFormValidator.readKey(bad.byteInputStream()) }.isFailure)
+        }
+    }
 }

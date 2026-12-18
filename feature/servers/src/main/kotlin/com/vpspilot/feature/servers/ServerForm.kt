@@ -23,7 +23,7 @@ data class ServerForm(
 
 enum class AuthType(val displayName: String) {
     PASSWORD("密码认证"),
-    PRIVATE_KEY("私钥认证")
+    PRIVATE_KEY("SSH Key（私钥）")
 }
 
 /**
@@ -77,7 +77,7 @@ object ServerFormValidator {
                 if (form.privateKey.isBlank()) {
                     errors[FormField.PRIVATE_KEY] = "私钥不能为空"
                 } else if (!isPemLike(form.privateKey)) {
-                    errors[FormField.PRIVATE_KEY] = "私钥格式不正确（应以 -----BEGIN 开头）"
+                    errors[FormField.PRIVATE_KEY] = "请选择 OpenSSH 或 PEM 私钥，不能使用 .pub 公钥或 PPK 文件"
                 }
             }
         }
@@ -87,8 +87,27 @@ object ServerFormValidator {
 
     /** 私钥粗略格式检查 */
     fun isPemLike(key: String): Boolean {
-        val trimmed = key.trim()
-        return trimmed.startsWith("-----BEGIN") && trimmed.contains("-----END")
+        val lines = normalizeKey(key).lines()
+        val header = lines.first()
+        return lines.size >= 3 && header in listOf("OPENSSH PRIVATE KEY", "RSA PRIVATE KEY",
+            "EC PRIVATE KEY", "PRIVATE KEY", "ENCRYPTED PRIVATE KEY").map { "-----BEGIN $it-----" } &&
+            lines.last() == header.replace("BEGIN", "END") &&
+            lines.subList(1, lines.lastIndex).any { it.isNotBlank() && !it.startsWith("-----") } &&
+            lines.subList(1, lines.lastIndex).none { it.startsWith("-----") }
+    }
+
+    fun normalizeKey(key: String) = key.removePrefix("\uFEFF").trim().replace("\r\n", "\n").replace('\r', '\n')
+
+    fun readKey(input: java.io.InputStream): String {
+        val buffer = ByteArray(65537)
+        var size = 0
+        while (size < buffer.size) {
+            val count = input.read(buffer, size, buffer.size - size)
+            if (count <= 0) break
+            size += count
+        }
+        require(size < buffer.size)
+        return normalizeKey(String(buffer, 0, size, Charsets.UTF_8)).also { require(isPemLike(it)) }
     }
 
     /** 主机地址粗检（IPv4 或域名，不校验可解析性） */

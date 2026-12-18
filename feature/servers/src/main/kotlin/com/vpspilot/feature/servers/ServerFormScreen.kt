@@ -16,6 +16,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +52,29 @@ fun ServerFormScreen(
 ) {
     var form by remember { mutableStateOf(initial) }
     var showErrors by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            reading = true
+            keyError = null
+            form = form.copy(privateKey = "", passphrase = "")
+            try {
+                val key = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use { ServerFormValidator.readKey(it) }
+                }
+                form = form.copy(privateKey = key)
+            } catch (e: IllegalArgumentException) {
+                keyError = "请选择单个 OpenSSH 或 PEM 私钥（最大 64 KB），不要选择 .pub 公钥或 PPK。"
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                keyError = "无法读取文件，请重新选择本机文件。"
+            } finally { reading = false }
+        }
+    }
 
     val errors = ServerFormValidator.validate(form)
     val hasErrors = errors.isNotEmpty()
@@ -105,10 +135,10 @@ fun ServerFormScreen(
             )
 
             FormSectionTitle("认证方式")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 AuthType.entries.forEach { type ->
                     FilterChip(
-                        selected = form.authType == type,
+                        selected = form.authType == type, enabled = !reading, modifier = Modifier.fillMaxWidth(),
                         onClick = { form = form.copy(authType = type) },
                         label = { Text(type.displayName) }
                     )
@@ -126,16 +156,30 @@ fun ServerFormScreen(
                 )
 
                 AuthType.PRIVATE_KEY -> {
-                    FormTextField(
-                        label = "私钥",
+                    OutlinedButton(
+                        onClick = { picker.launch(arrayOf("*/*")) },
+                        enabled = !reading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (reading) "读取中…" else "从手机选择 SSH 私钥文件") }
+                    Text("选择 id_ed25519、id_rsa 或 PEM 私钥，也可以在下方粘贴。公钥 .pub 留在服务器端。",
+                        style = MaterialTheme.typography.bodySmall)
+                    if (keyError != null) Text(keyError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    if (ServerFormValidator.isPemLike(form.privateKey)) {
+                        Text("已载入私钥 · 保存后加密存储", color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { form = form.copy(privateKey = "", passphrase = "") }) { Text("清除私钥") }
+                    } else FormTextField(
+                        label = "粘贴 SSH 私钥",
                         value = form.privateKey,
-                        onValueChange = { form = form.copy(privateKey = it) },
+                        enabled = !reading,
+                        isPassword = true,
+                        keyboardType = KeyboardType.Password,
+                        onValueChange = { keyError = null; form = form.copy(privateKey = it) },
                         singleLine = false,
                         placeholder = "-----BEGIN OPENSSH PRIVATE KEY-----",
                         error = if (showErrors) errors[FormField.PRIVATE_KEY] else null
                     )
                     FormTextField(
-                        label = "私钥口令（可选）",
+                        label = "私钥口令 Passphrase（可选）", keyboardType = KeyboardType.Password,
                         value = form.passphrase,
                         onValueChange = { form = form.copy(passphrase = it) },
                         isPassword = true,
