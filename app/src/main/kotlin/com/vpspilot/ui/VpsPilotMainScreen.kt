@@ -166,6 +166,18 @@ fun VpsPilotMainScreen(
                     if (result.resultCode == android.app.Activity.RESULT_OK) vm.toggleConnection()
                     else vm.permissionDenied()
                 }
+                val startOrStop = {
+                    val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol == "VLESS" })
+                        android.net.VpnService.prepare(context) else null
+                    if (request != null) consent.launch(request) else vm.toggleConnection()
+                }
+                val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (!granted) android.widget.Toast.makeText(context,
+                        "通知未获授权，可在系统应用设置中开启 VPN 通知", android.widget.Toast.LENGTH_LONG).show()
+                    if (activeId == null) startOrStop()
+                }
                 VpnScreen(
                     connectedNodeId = selectedNode,
                     proxyOnly = proxyOnly,
@@ -174,9 +186,12 @@ fun VpsPilotMainScreen(
                     isTestingAll = testing,
                     onSelectNode = vm::selectNode,
                     onToggleConnection = {
-                        val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol == "VLESS" })
-                            android.net.VpnService.prepare(context) else null
-                        if (request != null) consent.launch(request) else vm.toggleConnection()
+                        if (activeId == null && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            nodes.any { it.id == selectedNode && it.protocol == "VLESS" } &&
+                            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else startOrStop()
                     },
                     onTestAll = vm::testAll,
                     onAddNode = { navController.navigate("node_form") },

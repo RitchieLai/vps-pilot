@@ -122,3 +122,4 @@ libv2ray.CoreController
 启动排查 · Debug 独立包名，停用动态取色，调整窗口初始化顺序，增加仅本机异常摘要。
 修复节点与服务器凭据加密，交由 Keystore 生成 GCM IV。节点保存失败按阶段提示。
 修复版 3 · Android 系统授权、前台服务及 Xray TUN，导入保留 flow 和 gRPC serviceName。
+修复版 4 · 申请通知权限并展示配置名称，地区未知时使用服务器图标，全局跟随主题设置。

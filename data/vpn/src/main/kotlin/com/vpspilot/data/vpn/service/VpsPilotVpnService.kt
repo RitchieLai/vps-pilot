@@ -29,6 +29,7 @@ class VpsPilotVpnService : VpnService() {
         val failure = MutableStateFlow<String?>(null)
         val activeId = MutableStateFlow<Long?>(null)
     }
+    private var profileName = "VPS Pilot"
     private var tun: ParcelFileDescriptor? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var task: Job? = null
@@ -48,7 +49,8 @@ class VpsPilotVpnService : VpnService() {
             try {
                 val node = requireNotNull(repo.getNode(id))
                 check(VpnService.prepare(this@VpsPilotVpnService) == null)
-                val builder = Builder().setSession("VPS Pilot").setMtu(1400)
+                profileName = node.name.replace('\n', ' ').trim().take(80).ifBlank { "VPS Pilot" }
+                val builder = Builder().setSession(profileName).setMtu(1400)
                     .addAddress("10.10.0.2", 32).addRoute("0.0.0.0", 0)
                     .addAddress("fd00:1::2", 128).addRoute("::", 0)
                     .addDnsServer("1.1.1.1").addDnsServer("8.8.8.8")
@@ -129,7 +131,14 @@ class VpsPilotVpnService : VpnService() {
         )
 
         return builder
-            .setContentTitle("VPS Pilot")
+            .setContentTitle(profileName)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                }
+            }
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)

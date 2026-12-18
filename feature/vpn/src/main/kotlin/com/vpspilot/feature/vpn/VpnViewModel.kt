@@ -195,7 +195,10 @@ class VpnViewModel @Inject constructor(
     }
 
     private fun updateNodeLatency(nodeId: Long, result: NodeLatencyResult) {
-        if (!result.success) _nodeError.value = result.errorMessage ?: "测速未成功"
+        if (!result.success) {
+            val name = _nodes.value.firstOrNull { it.id == nodeId }?.name ?: "#$nodeId"
+            _nodeError.value = "$name · ${result.errorMessage ?: "测速未成功"}"
+        }
         _nodes.update { list ->
             list.map {
                 if (it.id == nodeId) it.copy(latencyMs = result.latencyMs, isOnline = result.success)

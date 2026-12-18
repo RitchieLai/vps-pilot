@@ -98,10 +98,19 @@ fun NetTestScreen(
 
         Text(message, modifier = Modifier.padding(horizontal = Spacing.xl))
         Text(
-            "仅 VLESS · 每项最多两次，取成功请求最短耗时。仅测轻量端点，未核验出口 IP。失败不代表网站不可用。",
+            "仅 VLESS · 每项最多两次，取成功请求最短耗时。测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。",
             modifier = Modifier.padding(horizontal = Spacing.xl, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall
         )
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.TextButton(onClick = {
+            try {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://www.youtube.com/")))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(context, "未找到可打开链接的应用", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("用外部应用验证 YouTube（当前系统网络）") }
         MatrixTab(matrixNodes, matrixSites, matrixData)
     }
 }

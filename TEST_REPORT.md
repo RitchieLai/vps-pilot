@@ -292,3 +292,4 @@ Gradle 8.14.3 assembleDebug 在解析 com.android.application 8.13.0 时失败�
 启动测试 · Robolectric API 35 首次渲染测试通过。待真机验证，摘要仅适用于捕获到的 JVM 异常。
 新增 GCM 密文布局与独立解密回归测试。
 新增 TUN 配置与空 flow 回归，真机授权与代理出口尚待验证。
+修复版 4 · 系统通知、动态主题和视频播放需在真机验证。

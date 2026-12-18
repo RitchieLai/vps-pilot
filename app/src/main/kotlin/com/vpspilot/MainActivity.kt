@@ -9,7 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.vpspilot.core.design.theme.ThemeMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.vpspilot.feature.settings.SettingsViewModel
 import com.vpspilot.core.design.theme.VpsPilotTheme
 import com.vpspilot.ui.VpsPilotMainScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -41,7 +43,9 @@ class MainActivity : AppCompatActivity() {
  */
 @Composable
 private fun VpsPilotApp() {
-    VpsPilotTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+    val settings: SettingsViewModel = hiltViewModel()
+    val mode = settings.themeMode.collectAsStateWithLifecycle()
+    VpsPilotTheme(themeMode = mode.value, dynamicColor = false) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
