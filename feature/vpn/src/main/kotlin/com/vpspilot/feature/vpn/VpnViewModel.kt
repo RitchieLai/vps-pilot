@@ -34,8 +34,7 @@ class VpnViewModel @Inject constructor(
     private val _nodes = MutableStateFlow<List<NodeListItem>>(emptyList())
     val nodes: StateFlow<List<NodeListItem>> = _nodes.asStateFlow()
 
-    private val _vpnState = MutableStateFlow<VpnState>(VpnState.Disconnected)
-    val vpnState: StateFlow<VpnState> = _vpnState.asStateFlow()
+    val vpnState: StateFlow<VpnState> = engine.state
 
     private val _isTestingAll = MutableStateFlow(false)
     val isTestingAll: StateFlow<Boolean> = _isTestingAll.asStateFlow()
@@ -57,10 +56,6 @@ class VpnViewModel @Inject constructor(
     fun clearNodeError() { _nodeError.value = null }
 
     init {
-        // 订阅引擎状态（真实状态，不自己编造）
-        viewModelScope.launch {
-            engine.state.collect { _vpnState.value = it }
-        }
         viewModelScope.launch {
             nodeRepository.observeNodes().collect { list ->
                 _nodes.value = list

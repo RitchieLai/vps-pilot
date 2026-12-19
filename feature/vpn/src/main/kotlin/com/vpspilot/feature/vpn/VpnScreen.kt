@@ -70,7 +70,7 @@ fun VpnScreen(
     nodes: List<NodeListItem> = emptyList(),
     connectedNodeId: Long? = null,
     isConnected: Boolean = false,
-    proxyOnly: Boolean = false,
+    statusLabel: String = uiText("未连接", "Disconnected"),
     isTestingAll: Boolean = false,
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
@@ -174,7 +174,7 @@ fun VpnScreen(
             // 连接状态卡
             VpnStatusCard(
                 node = current,
-                proxyOnly = proxyOnly,
+                statusLabel = statusLabel,
                 isConnected = isConnected,
                 onToggle = onToggleConnection,
                 modifier = Modifier.padding(horizontal = Spacing.xl)
@@ -227,7 +227,7 @@ fun VpnScreen(
 private fun VpnStatusCard(
     node: NodeListItem?,
     isConnected: Boolean,
-    proxyOnly: Boolean,
+    statusLabel: String,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -244,7 +244,7 @@ private fun VpnStatusCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (proxyOnly) uiText("仅本机代理 · 非系统 VPN", "Local proxy only") else if (isConnected) uiText("VPN 已启动", "VPN active") else uiText("未连接", "Disconnected"),
+                        text = statusLabel,
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
                     )

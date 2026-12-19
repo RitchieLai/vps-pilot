@@ -7,6 +7,8 @@ import com.vpspilot.core.model.NodeSecurity
 import com.vpspilot.core.model.ProxyNode
 import com.vpspilot.core.model.VpnError
 import com.vpspilot.core.model.VpnState
+import com.vpspilot.core.model.connectionLabel
+import com.vpspilot.core.model.isActiveConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +22,20 @@ import org.junit.Test
  * - 「已连接」必须由内核确认，不能因调用 start() 就成立
  */
 class VpnStateTest {
+    @Test fun sharedConnectionStatusTracksEngine() {
+        val connected = VpnState.Connected("A", "VLESS")
+        val local = VpnState.ProxyOnly("B")
+        assertTrue(connected.isActiveConnection)
+        assertTrue(local.isActiveConnection)
+        assertFalse(connected.connectionLabel() == local.connectionLabel())
+        listOf(VpnState.Disconnected, VpnState.Preparing, VpnState.Connecting("A", "VLESS"),
+            VpnState.Reconnecting("A"), VpnState.Disconnecting,
+            VpnState.Error("test", VpnError.CORE_START_FAILED)).forEach {
+            assertFalse(it.isActiveConnection)
+            assertFalse(it.connectionLabel() == connected.connectionLabel())
+        }
+    }
+
 
     private fun node(
         id: Long = 1L,

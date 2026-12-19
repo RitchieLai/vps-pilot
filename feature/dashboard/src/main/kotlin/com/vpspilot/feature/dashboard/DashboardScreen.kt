@@ -211,7 +211,7 @@ private fun DashboardContent(
         // 1. VPN 连接卡片
         item {
             VpnConnectionCard(
-                vpnState = data?.vpnState ?: VpnUiState.Disconnected,
+                vpnState = state.liveVpn,
                 onToggle = { onEvent(DashboardEvent.ToggleVpnConnection) }
             )
         }

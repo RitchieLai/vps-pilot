@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +47,9 @@ import com.vpspilot.core.design.theme.StatusNeutral
 import com.vpspilot.core.design.theme.StatusWarn
 import com.vpspilot.core.model.DashboardData
 import com.vpspilot.core.model.SiteLatency
-import com.vpspilot.core.model.VpnUiState
+import com.vpspilot.core.model.VpnState
+import com.vpspilot.core.model.connectionLabel
+import com.vpspilot.core.model.isActiveConnection
 import com.vpspilot.core.ui.component.CardHeader
 import com.vpspilot.core.ui.component.DualLineChart
 import com.vpspilot.core.ui.component.KeyValueRow
@@ -66,13 +69,13 @@ import com.vpspilot.core.ui.util.formatDuration
  */
 @Composable
 fun VpnConnectionCard(
-    vpnState: VpnUiState,
+    vpnState: VpnState,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val connected = vpnState is VpnUiState.Connected
-    val connecting = vpnState is VpnUiState.Connecting
-    val failed = vpnState is VpnUiState.Failed
+    val connected = vpnState.isActiveConnection
+    val connecting = !connected && vpnState !is VpnState.Error && vpnState != VpnState.Disconnected
+    val failed = vpnState is VpnState.Error
 
     val dotColor = when {
         connected -> StatusGood
@@ -80,12 +83,7 @@ fun VpnConnectionCard(
         failed -> StatusBad
         else -> StatusNeutral
     }
-    val statusText = when (vpnState) {
-        is VpnUiState.Connected -> uiText("已连接", "Connected")
-        is VpnUiState.Connecting -> uiText("连接中…", "Connecting…")
-        is VpnUiState.Failed -> uiText("连接失败", "Connection failed")
-        VpnUiState.Disconnected -> uiText("未连接", "Disconnected")
-    }
+    val statusText = vpnState.connectionLabel()
 
     VpsCard(modifier = modifier) {
         Column {
@@ -133,7 +131,7 @@ fun VpnConnectionCard(
                 }
             }
 
-            if (vpnState is VpnUiState.Connected) {
+            if (vpnState is VpnState.Connected) {
                 Spacer(Modifier.height(Spacing.lg))
 
                 // 协议 + 节点
@@ -152,52 +150,31 @@ fun VpnConnectionCard(
 
                 Spacer(Modifier.height(Spacing.lg))
 
-                KeyValueRow(
-                    label = uiText("出口 IP", "Exit IP"),
-                    value = vpnState.exitIp ?: "—",
-                    mono = true
-                )
-                Spacer(Modifier.height(6.dp))
-                KeyValueRow(
-                    label = uiText("连接时长", "Duration"),
-                    value = formatDuration(System.currentTimeMillis() - vpnState.connectedSince),
-                    mono = true
-                )
-
-                Spacer(Modifier.height(Spacing.md))
-                // 实时速率
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    SpeedPill(
-                        label = uiText("↑ 上传", "↑ Upload"),
-                        value = formatBytesPerSec(vpnState.uploadBps),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SpeedPill(
-                        label = uiText("↓ 下载", "↓ Download"),
-                        value = formatBytesPerSec(vpnState.downloadBps),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
+                vpnState.exitIp?.let { ip ->
+                    KeyValueRow(label = uiText("出口 IP", "Exit IP"), value = ip, mono = true)
                 }
-            } else if (connecting && vpnState is VpnUiState.Connecting) {
-                Spacer(Modifier.height(Spacing.lg))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = uiText("正在连接 ${vpnState.nodeName}", "Connecting to ${vpnState.nodeName}"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (vpnState.connectedSince > 0L) {
+                    val elapsed by androidx.compose.runtime.produceState(
+                        initialValue = System.currentTimeMillis() - vpnState.connectedSince,
+                        key1 = vpnState.connectedSince
+                    ) {
+                        while (true) {
+                            value = (System.currentTimeMillis() - vpnState.connectedSince).coerceAtLeast(0L)
+                            kotlinx.coroutines.delay(1000L)
+                        }
+                    }
+                    KeyValueRow(label = uiText("连接时长", "Duration"), value = formatDuration(elapsed), mono = true)
                 }
-            } else if (failed && vpnState is VpnUiState.Failed) {
+            } else if (vpnState is VpnState.ProxyOnly) {
+                Text(vpnState.nodeName)
+            } else if (connecting) {
+                val name = when (vpnState) {
+                    is VpnState.Connecting -> vpnState.nodeName
+                    is VpnState.Reconnecting -> vpnState.nodeName
+                    else -> null
+                }
+                if (name != null) Text(name)
+            } else if (failed && vpnState is VpnState.Error) {
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     text = vpnState.message,

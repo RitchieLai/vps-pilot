@@ -200,3 +200,18 @@ data class NodeLatencyResult(
     val exitIp: String? = null,
     val testedAt: Long = System.currentTimeMillis()
 )
+
+/** Shared by both screens. A service request alone does not mean connected. */
+val VpnState.isActiveConnection: Boolean
+    get() = this is VpnState.Connected || this is VpnState.ProxyOnly
+
+fun VpnState.connectionLabel(): String = when (this) {
+    VpnState.Disconnected -> uiText("未连接", "Disconnected")
+    VpnState.Preparing -> uiText("准备中…", "Preparing…")
+    is VpnState.Connecting -> uiText("连接中…", "Connecting…")
+    is VpnState.Connected -> uiText("VPN 已启动", "VPN active")
+    is VpnState.ProxyOnly -> uiText("仅本机代理 · 非系统 VPN", "Local proxy only")
+    is VpnState.Reconnecting -> uiText("重连中…", "Reconnecting…")
+    VpnState.Disconnecting -> uiText("断开中…", "Disconnecting…")
+    is VpnState.Error -> uiText("连接失败", "Connection failed")
+}
