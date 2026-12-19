@@ -67,7 +67,7 @@ fun VpsPilotMainScreen(
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            NavigationBar(
+            if (TopLevelDestination.entries.any { it.route == currentDestination?.route }) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 TopLevelDestination.entries.forEach { destination ->
@@ -124,8 +124,13 @@ fun VpsPilotMainScreen(
                             val data = (state.dataState as? com.vpspilot.core.model.UiState.Success)?.data
                             navController.navigate((state.selectedServer?.id ?: data?.currentServerId)?.let { "terminal/$it" } ?: TopLevelDestination.SERVERS.route)
                         }
-                        DashboardEvent.OpenFiles, DashboardEvent.OpenLogs ->
-                            android.widget.Toast.makeText(context, "此入口尚未实现", android.widget.Toast.LENGTH_SHORT).show()
+                        DashboardEvent.OpenFiles, DashboardEvent.OpenLogs -> {
+                            val id = state.selectedServer?.id
+                            val mode = if (event == DashboardEvent.OpenLogs) "logs" else "files"
+                            navController.navigate(if (id == null) TopLevelDestination.SERVERS.route else "remote/$mode/$id") {
+                                launchSingleTop = true
+                            }
+                        }
                         else -> vm.onEvent(event)
                     }
                 })
@@ -334,12 +339,19 @@ fun VpsPilotMainScreen(
                 HistoryScreen()
             }
             // SSH 终端（二级页面）
+            composable("remote/{mode}/{serverId}") { entry ->
+                val id = requireNotNull(entry.arguments?.getString("serverId")?.toLongOrNull())
+                com.vpspilot.feature.terminal.RemoteScreen(
+                    id, entry.arguments?.getString("mode") == "logs",
+                    onExit = { navController.popBackStack() }
+                )
+            }
             composable("terminal/{serverId}") { entry ->
                 val vm: TerminalViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
                 val id = entry.arguments?.getString("serverId")?.toLongOrNull()
                 androidx.compose.runtime.LaunchedEffect(id) { id?.let { vm.connect(it) } }
-                TerminalScreen(state = state, onEvent = vm::onEvent)
+                TerminalScreen(state = state, onBack = { navController.popBackStack() }, onEvent = vm::onEvent)
                 state.pendingKey?.let { key ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { vm.confirmKey(false) },

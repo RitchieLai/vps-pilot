@@ -73,7 +73,13 @@ class DashboardViewModel @Inject constructor(
 
     fun setRefreshInterval(value: RefreshInterval) { interval = value }
 
+    private val monitorLock = kotlinx.coroutines.sync.Mutex()
     suspend fun monitor() {
+        monitorLock.lock()
+        try { runMonitor() } finally { monitorLock.unlock() }
+    }
+
+    private suspend fun runMonitor() {
         combine(servers.observeServers(), selected, revision) { list, id, generation ->
             _state.update { state -> state.copy(availableServers = list.map { ServerOption(it.id, it.name, it.isOnline) }) }
             Triple(list.firstOrNull { it.id == id } ?: list.firstOrNull(), generation, id)
@@ -82,9 +88,13 @@ class DashboardViewModel @Inject constructor(
                 _state.update { it.copy(selectedServer = null, pendingKey = null, dataState = UiState.Empty, isRefreshing = false) }
                 return@collectLatest
             }
+            if (selected.value != server.id) {
+                saved["serverId"] = server.id
+                return@collectLatest
+            }
             collector.reset()
             _state.update { it.copy(selectedServer = ServerOption(server.id, server.name, null),
-                pendingKey = null, dataState = UiState.Loading, isRefreshing = true) }
+                pendingKey = null, dataState = it.dataState.takeIf { previous -> previous is UiState.Success && previous.data.currentServerId == server.id } ?: UiState.Loading, isRefreshing = true) }
             try {
                 val secret = withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.get(server.credentialAlias) }
                 if (secret.isNullOrBlank()) return@collectLatest fail("无法读取服务器凭据")

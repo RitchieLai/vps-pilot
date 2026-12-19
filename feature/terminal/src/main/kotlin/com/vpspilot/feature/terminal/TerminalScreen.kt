@@ -48,6 +48,7 @@ import com.vpspilot.core.ui.component.LoadingState
 fun TerminalScreen(
     modifier: Modifier = Modifier,
     state: TerminalUiState = remember { TerminalUiState() },
+    onBack: () -> Unit = {},
     onEvent: (TerminalEvent) -> Unit = {}
 ) {
     var inputText by remember { mutableStateOf("") }
@@ -61,6 +62,7 @@ fun TerminalScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TextButton(onClick = onBack) { Text("返回") }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = state.hostLabel.ifEmpty { "SSH 终端" },
