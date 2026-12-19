@@ -16,6 +16,8 @@ sealed interface VpnState {
     /** 连接中（内核已启动，正在与节点握手） */
     data class Connecting(val nodeName: String, val protocol: String) : VpnState
 
+    data class ProxyOnly(val nodeName: String) : VpnState
+
     /** 已连接 */
     data class Connected(
         val nodeName: String,
@@ -86,6 +88,7 @@ data class VpnHealth(
 sealed interface RouteMode {
     /** 全局代理：所有流量走 VPN */
     data object Global : RouteMode
+    data object Rules : RouteMode
 
     /** 仅指定应用走代理 */
     data class OnlyApps(val packages: List<String>) : RouteMode
@@ -151,7 +154,7 @@ interface VpnEngine {
      *
      * 需求要求：**测试节点 B 时不能影响当前正在使用的节点 A**。
      */
-    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver): NodeLatencyResult?
+    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver, url: String = "https://www.gstatic.com/generate_204"): NodeLatencyResult?
 
     /**
      * 启动循环测速（不改变当前 VPN）。
@@ -197,3 +200,18 @@ data class NodeLatencyResult(
     val exitIp: String? = null,
     val testedAt: Long = System.currentTimeMillis()
 )
+
+/** Shared by both screens. A service request alone does not mean connected. */
+val VpnState.isActiveConnection: Boolean
+    get() = this is VpnState.Connected || this is VpnState.ProxyOnly
+
+fun VpnState.connectionLabel(): String = when (this) {
+    VpnState.Disconnected -> uiText("未连接", "Disconnected")
+    VpnState.Preparing -> uiText("准备中…", "Preparing…")
+    is VpnState.Connecting -> uiText("连接中…", "Connecting…")
+    is VpnState.Connected -> uiText("VPN 已启动", "VPN active")
+    is VpnState.ProxyOnly -> uiText("仅本机代理 · 非系统 VPN", "Local proxy only")
+    is VpnState.Reconnecting -> uiText("重连中…", "Reconnecting…")
+    VpnState.Disconnecting -> uiText("断开中…", "Disconnecting…")
+    is VpnState.Error -> uiText("连接失败", "Connection failed")
+}

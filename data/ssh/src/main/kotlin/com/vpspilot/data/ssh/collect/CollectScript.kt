@@ -20,32 +20,32 @@ object CollectScript {
      * 只在首次或服务器重启后执行，之后复用。
      */
     val FIRST_SAMPLE: String = buildString {
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/stat 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/meminfo 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/net/dev 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/diskstats 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/loadavg 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/uptime 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("grep -m1 'model name' /proc/cpuinfo 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("head -20 /etc/os-release 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("uname -r 2>/dev/null; uname -m 2>/dev/null; hostname 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("df -kP 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("date +%s%3N 2>/dev/null; date +%Z 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         // 主网卡 IP（取默认路由对应网卡）
         append("ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if(\$i==\"dev\") print \$(i+1)}' | head -1\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
     }
 
     /**
@@ -54,23 +54,23 @@ object CollectScript {
      * 比首次采样少 3 条命令（无 cpuinfo / os-release / uname）。
      */
     val NEXT_SAMPLE: String = buildString {
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/stat 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/meminfo 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/net/dev 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/diskstats 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/loadavg 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("cat /proc/uptime 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("df -kP 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
         append("date +%s%3N 2>/dev/null; date +%Z 2>/dev/null\n")
-        append("echo ${SEP}\n")
+        append("echo '${SEP}'\n")
     }
 
     /**
@@ -78,7 +78,7 @@ object CollectScript {
      */
     fun ipQuery(interfaceName: String): String {
         val safe = interfaceName.filter { it.isLetterOrDigit() || it == '_' || it == '.' || it == '-' }
-        return "ip -4 addr show $safe 2>/dev/null; echo ${SEP}; ip -6 addr show $safe 2>/dev/null"
+        return "ip -4 addr show $safe 2>/dev/null; echo '${SEP}'; ip -6 addr show $safe 2>/dev/null"
     }
 
     /**
@@ -88,6 +88,8 @@ object CollectScript {
      */
     fun split(output: String): List<String> {
         if (output.isEmpty()) return emptyList()
-        return output.split(SEP).map { it.trim() }.filter { it.isNotEmpty() }
+        val framed = output.split(SEP)
+        if (framed.size < 3) return emptyList()
+        return framed.drop(1).dropLast(1).map { it.trim() }
     }
 }

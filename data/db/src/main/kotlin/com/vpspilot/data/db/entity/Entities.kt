@@ -207,6 +207,7 @@ data class NodeEntity(
 
     @ColumnInfo(name = "grpc_service_name")
     val grpcServiceName: String? = null,
+    val vlessFlow: String? = null,
 
     @ColumnInfo(name = "allow_insecure")
     val allowInsecure: Boolean = false,

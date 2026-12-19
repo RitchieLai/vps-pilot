@@ -24,6 +24,9 @@ data class NodeForm(
     val wsPath: String = "/",
     val wsHost: String = "",
 
+    val hyPorts: String = "",
+    val pin: String = "",
+    val salamander: String = "",
     val editingId: Long? = null
 ) {
     val isEditing: Boolean get() = editingId != null
@@ -70,7 +73,12 @@ object NodeFormValidator {
         }
 
         // REALITY 必填项
-        if (form.security == NodeSecurityUi.REALITY) {
+        if (form.protocol == NodeProtocolUi.HYSTERIA2) {
+            if (form.hyPorts.isNotBlank() && !com.vpspilot.data.vpn.imports.HyOptions.validPorts(form.hyPorts))
+                errors["hyPorts"] = "1-65535 · 443,20000-20100"
+            if (!com.vpspilot.data.vpn.imports.HyOptions.validPin(form.pin.replace(":", "")))
+                errors["pin"] = "SHA-256 · 64 hex"
+        } else if (form.security == NodeSecurityUi.REALITY) {
             if (form.sni.isBlank()) errors["sni"] = "REALITY 需要填写 SNI"
             if (form.realityPublicKey.isBlank())
                 errors["realityPublicKey"] = "REALITY 需要公钥"

@@ -30,6 +30,7 @@ android {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":core:model"))
+    implementation(project(":core:security"))
     implementation(project(":core:common"))
 
     implementation(libs.androidx.core.ktx)

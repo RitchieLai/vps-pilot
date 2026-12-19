@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.vpspilot.data.vpn.imports.*
 
 /**
  * XrayConfigBuilder 单元测试。
@@ -16,6 +17,21 @@ import org.junit.Test
  * 使用字符串断言而非 JSON 解析，以确保字段顺序与格式稳定可预期。
  */
 class XrayConfigBuilderTest {
+
+    @Test fun rulesAreOptInForTunAndNeverAffectProbes() {
+        val node = vlessRealityNode()
+        val rules = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = true,
+            proxyDomains = listOf("youtube.com", "googlevideo.com"))
+        assertTrue(rules.contains("\"outbounds\":[{\"tag\":\"direct\""))
+        assertTrue(rules.contains("\"domain:youtube.com\",\"domain:googlevideo.com\""))
+        assertTrue(rules.contains("\"sniffing\":{\"enabled\":true"))
+        assertTrue(rules.contains("\"port\":\"53\",\"outboundTag\":\"proxy\""))
+        for (tun in listOf(true, false)) {
+            val config = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = tun)
+            assertFalse(config.contains("freedom"))
+            assertFalse(config.contains("routing"))
+        }
+    }
 
     private fun vlessRealityNode() = ProxyNode(
         name = "测试节点",
@@ -149,10 +165,41 @@ class XrayConfigBuilderTest {
         assertTrue("IPv6 应用方括号包裹", json.contains("\"address\":\"[2001:db8::1]\""))
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `Hysteria2 节点应拒绝生成Xray配置`() {
-        val node = vlessRealityNode().copy(protocol = NodeProtocol.HYSTERIA2)
-        XrayConfigBuilder.buildForNode(node, "password", 10808)
+    @Test fun hy2NativeTunAndProbe() {
+        val uri = "hy2://abc%40d+e@example.org:443,2000-2010/?sni=test.example&obfs=salamander&obfs-password=abc%22def"
+        val n = (NodeUriParser.parse(uri) as UriParseResult.Success).node
+        assertEquals("abc@d+e", n.credential)
+        assertEquals("443,2000-2010", n.hyPorts)
+        val node = vlessRealityNode().copy(protocol = n.protocol, server = n.server,
+            port = n.port, sni = n.sni, portHopping = n.hyPorts, credentialAlias = HyOptions.PREFIX + "test")
+        val secret = HyOptions.pack(n.credential, n.salamander, "a".repeat(64))
+        for (tun in listOf(true, false)) {
+            val config = XrayConfigBuilder.buildForNode(node, secret, 10808, systemTun = tun)
+            assertTrue(config.contains("\"protocol\":\"hysteria\""))
+            assertTrue(config.contains("\"network\":\"hysteria\""))
+            assertTrue(config.contains("\"auth\":\"abc@d+e\""))
+            assertTrue(config.contains("\"password\":\"abc\\\"def\""))
+            assertTrue(config.contains("\"remotePorts\":\"443,2000-2010\""))
+            assertTrue(config.contains("\"pinnedPeerCertSha256\":\"" + "a".repeat(64) + "\""))
+            assertFalse(config.contains("realitySettings"))
+        }
+        val rules = XrayConfigBuilder.buildForNode(node, secret, 10808, systemTun = true, proxyDomains = listOf("example.org"))
+        assertTrue(rules.contains("freedom") && rules.contains("hysteriaSettings"))
+    }
+
+    @Test fun legacyHyPasswordAndDefaults() {
+        val parsed = (NodeUriParser.parse("hysteria2://secret@[2001:db8::1]/") as UriParseResult.Success).node
+        assertEquals(443, parsed.port)
+        val config = XrayConfigBuilder.buildForNode(vlessRealityNode().copy(protocol = parsed.protocol), "a:b", 10808)
+        assertTrue(config.contains("\"auth\":\"a:b\""))
+        assertFalse(config.contains("finalmask"))
+        assertEquals(listOf("abc","",""), HyOptions.unpack("hy2-v1-test", HyOptions.pack("abc","","")))
+    }
+
+    @Test fun invalidHyOptionsFailClosed() {
+        for (param in listOf("insecure=1", "obfs=salamander", "mport=65536", "pinSHA256=abcd")) {
+            assertTrue(NodeUriParser.parse("hy2://p@example.org:443?$param") is UriParseResult.Failure)
+        }
     }
 
     @Test
@@ -188,5 +235,12 @@ class XrayConfigBuilderTest {
         )
         assertTrue(json.contains("\"port\":20843"))
         assertTrue(json.contains("\"port\":10809"))
+    }
+
+    @Test fun tunPreservesEmptyFlow() {
+        val json = XrayConfigBuilder.buildForNode(vlessRealityNode().copy(vlessFlow = ""), "fixture", 10808, systemTun = true)
+        assertTrue(json.contains("\"protocol\":\"tun\""))
+        assertFalse(json.contains("socks-in"))
+        assertTrue(json.contains("\"flow\":\"\""))
     }
 }

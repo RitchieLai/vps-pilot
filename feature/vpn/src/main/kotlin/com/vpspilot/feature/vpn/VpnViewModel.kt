@@ -1,5 +1,7 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.core.model.uiText
+import com.vpspilot.data.vpn.service.VpsPilotVpnService
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.NodeCredentialResolver
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.vpspilot.data.vpn.imports.HyOptions
 
 /**
  * VPN 节点页 ViewModel。
@@ -29,66 +32,36 @@ class VpnViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
-    private val networkMonitor = com.vpspilot.data.vpn.network.NetworkMonitor(context)
-    private val reconnector = com.vpspilot.data.vpn.network.VpnReconnector(
-        engine = engine,
-        monitor = networkMonitor,
-        scope = viewModelScope
-    )
-
-    /** 网络切换提示（UI 可选展示） */
-    private val _networkMessage = MutableStateFlow<String?>(null)
-    val networkMessage: StateFlow<String?> = _networkMessage.asStateFlow()
-
-    init {
-        startNetworkReconnect()
-    }
-
-    /** 网络切换时自动重连（仅当已连接） */
-    private fun startNetworkReconnect() {
-        reconnector.start(
-            reconnect = {
-                val id = _connectedNodeId.value
-                if (id != null) {
-                    val node = nodeRepository.getNode(id)
-                    if (node != null) {
-                        engine.start(node, nodeRepository.credentialResolver())
-                    }
-                }
-            },
-            onReconnecting = { msg ->
-                _networkMessage.value = msg
-            },
-            onReconnected = {
-                _networkMessage.value = null
-            }
-        )
-    }
-
     private val _nodes = MutableStateFlow<List<NodeListItem>>(emptyList())
     val nodes: StateFlow<List<NodeListItem>> = _nodes.asStateFlow()
 
-    private val _vpnState = MutableStateFlow<VpnState>(VpnState.Disconnected)
-    val vpnState: StateFlow<VpnState> = _vpnState.asStateFlow()
+    val vpnState: StateFlow<VpnState> = engine.state
 
     private val _isTestingAll = MutableStateFlow(false)
     val isTestingAll: StateFlow<Boolean> = _isTestingAll.asStateFlow()
 
-    private val _connectedNodeId = MutableStateFlow<Long?>(null)
+    private val selection = context.getSharedPreferences("vpn_selection", 0)
+    private val _connectedNodeId = MutableStateFlow<Long?>(selection.getLong("id", -1).takeIf { it > 0 })
 
     /** 节点保存/导入的错误信息（供 UI 提示，之前异常被静默吞掉） */
     private val _nodeError = MutableStateFlow<String?>(null)
     val nodeError: StateFlow<String?> = _nodeError.asStateFlow()
 
+    private fun saveFailure(e: Exception): String {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        val stage = if (e is com.vpspilot.core.security.CredentialException) uiText("凭据保存", "Credential storage") else uiText("节点写入", "Saving node")
+        val type = generateSequence<Throwable>(e) { it.cause }.take(6).last().javaClass.simpleName
+        return uiText("$stage 失败（$type）", "$stage failed ($type)")
+    }
+
     fun clearNodeError() { _nodeError.value = null }
 
     init {
-        // 订阅引擎状态（真实状态，不自己编造）
         viewModelScope.launch {
-            engine.state.collect { _vpnState.value = it }
-        }
-        viewModelScope.launch {
-            nodeRepository.observeNodes().collect { _nodes.value = it }
+            nodeRepository.observeNodes().collect { list ->
+                _nodes.value = list
+                _connectedNodeId.value = VpsPilotVpnService.activeId.value ?: _connectedNodeId.value?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
+            }
         }
     }
 
@@ -98,18 +71,22 @@ class VpnViewModel @Inject constructor(
      * 把 ParsedNodeUri 转成 NodeEntity 后落库：
      * 凭据走 CredentialStore，DB 只存 credential_alias。
      */
-    fun importNodes(nodes: List<com.vpspilot.data.vpn.imports.ParsedNodeUri>) {
+    fun importNodes(nodes: List<com.vpspilot.data.vpn.imports.ParsedNodeUri>, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _nodeError.value = null
             nodes.forEach { n ->
                 try {
-                    val alias = "node-${n.server}-${n.port}-${n.name}"
-                    credentialStore.put(alias, n.credential)
+                    val hy = n.protocol == com.vpspilot.core.model.NodeProtocol.HYSTERIA2
+                val alias = (if (hy) HyOptions.PREFIX else "node-") + java.util.UUID.randomUUID()
+                val secret = if (hy) HyOptions.pack(n.credential, n.salamander, n.pin.replace(":", "")) else n.credential
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, secret) }
 
                     val entity = com.vpspilot.data.db.entity.NodeEntity(
                         name = n.name,
                         protocol = n.protocol.name,
                         transport = n.transport.name,
-                        security = n.security.name,
+                        security = if (hy) "TLS" else n.security.name,
+                    portHopping = n.hyPorts,
                         server = n.server,
                         port = n.port,
                         credentialAlias = alias,
@@ -118,29 +95,34 @@ class VpnViewModel @Inject constructor(
                         realityShortId = n.realityShortId.ifBlank { null },
                         realityFingerprint = n.realityFingerprint.ifBlank { "chrome" },
                         wsPath = n.wsPath.ifBlank { null },
-                        wsHost = n.wsHost.ifBlank { null }
+                        wsHost = n.wsHost.ifBlank { null },
+                        vlessFlow = n.flow, grpcServiceName = n.serviceName
                     )
                     nodeDao.insert(entity)
                 } catch (e: Exception) {
                     // 不静默吞掉：记录并暴露给 UI
-                    android.util.Log.e("VpnViewModel", "导入节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
-                    _nodeError.value = "导入失败：${e.message ?: e.javaClass.simpleName}"
+                    _nodeError.value = saveFailure(e)
                 }
             }
+            if (_nodeError.value == null) onSaved()
         }
     }
 
-    fun saveNode(form: NodeForm) {
+    fun saveNode(form: NodeForm, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _nodeError.value = null
             try {
-                val alias = "node-${form.server}-${form.port}-${form.name}"
-                credentialStore.put(alias, form.credential)
+                val hy = form.protocol == NodeProtocolUi.HYSTERIA2
+                val alias = (if (hy) HyOptions.PREFIX else "node-") + java.util.UUID.randomUUID()
+                val secret = if (hy) HyOptions.pack(form.credential, form.salamander, form.pin.replace(":", "")) else form.credential
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, secret) }
 
                 val entity = com.vpspilot.data.db.entity.NodeEntity(
                     name = form.name,
                     protocol = form.protocol.name,
                     transport = form.transport.name,
-                    security = form.security.name,
+                    security = if (hy) "TLS" else form.security.name,
+                    portHopping = form.hyPorts.takeIf { hy && it.isNotBlank() },
                     server = form.server,
                     port = form.port.toIntOrNull() ?: 443,
                     credentialAlias = alias,
@@ -160,45 +142,68 @@ class VpnViewModel @Inject constructor(
                 }
                 _nodeError.value = null
             } catch (e: Exception) {
-                android.util.Log.e("VpnViewModel", "保存节点失败: ${e.javaClass.simpleName}: ${e.message}", e)
-                _nodeError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+                _nodeError.value = saveFailure(e)
             }
+            if (_nodeError.value == null) onSaved()
         }
     }
 
+    val selectedNodeId = _connectedNodeId.asStateFlow()
+
     fun selectNode(id: Long) {
+        if (id == _connectedNodeId.value) return
+        if (VpsPilotVpnService.activeId.value != null) {
+            _nodeError.value = uiText("请先停止当前代理再切换节点", "Disconnect before switching nodes")
+            return
+        }
+        _nodeError.value = null
+        selection.edit().putLong("id", id).apply()
         _connectedNodeId.value = id
     }
 
     /** 连接 / 断开 */
+    fun permissionDenied() { _nodeError.value = uiText("未获得系统 VPN 授权", "VPN permission denied") }
+
     fun toggleConnection() {
-        viewModelScope.launch {
-            if (engine.isRunning()) {
-                engine.stop()
-            } else {
-                val node = nodeRepository.getNode(_connectedNodeId.value ?: return@launch)
-                    ?: return@launch
-                engine.start(node, nodeRepository.credentialResolver())
+        _nodeError.value = null
+        val intent = android.content.Intent(context, VpsPilotVpnService::class.java)
+        try {
+            if (VpsPilotVpnService.activeId.value != null) {
+                context.startService(intent.setAction(VpsPilotVpnService.ACTION_DISCONNECT))
+                return
             }
+            val node = _nodes.value.firstOrNull { it.id == _connectedNodeId.value }
+            if (node == null) _nodeError.value = uiText("请先选择节点", "Select a node first")
+            else if (node.protocol !in setOf("VLESS", "HYSTERIA2")) _nodeError.value = uiText("仅支持 VLESS 和 HY2", "VLESS and HY2 only")
+            else context.startForegroundService(intent.putExtra("nodeId", node.id))
+        } catch (e: Exception) {
+            _nodeError.value = uiText("系统未能启动 VPN（${e.javaClass.simpleName}）", "VPN start failed (${e.javaClass.simpleName})")
         }
     }
 
-    /** 批量测速 */
     fun testAll() {
+        if (_isTestingAll.value) return
         viewModelScope.launch {
             _isTestingAll.value = true
-            val all = nodeRepository.allNodes()
-            engine.startBatchTest(
-                nodes = all,
-                credentials = nodeRepository.credentialResolver()
-            ) { nodeId, result ->
-                updateNodeLatency(nodeId, result)
+            _nodeError.value = null
+            try {
+                engine.startBatchTest(nodeRepository.allNodes(), nodeRepository.credentialResolver()) { id, r ->
+                    updateNodeLatency(id, r)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _nodeError.value = uiText("测速中断，请检查节点和凭据", "Test interrupted. Check node and credentials.")
+            } finally {
+                _isTestingAll.value = false
             }
-            _isTestingAll.value = false
         }
     }
 
     private fun updateNodeLatency(nodeId: Long, result: NodeLatencyResult) {
+        if (!result.success) {
+            val name = _nodes.value.firstOrNull { it.id == nodeId }?.name ?: "#$nodeId"
+            _nodeError.value = "$name · ${result.errorMessage ?: uiText("测速未成功", "Test failed")}"
+        }
         _nodes.update { list ->
             list.map {
                 if (it.id == nodeId) it.copy(latencyMs = result.latencyMs, isOnline = result.success)
@@ -243,7 +248,7 @@ class VpnViewModel @Inject constructor(
                     enabled = true
                 )
             )
-            _subscriptionMessage.value = "已添加，正在拉取…"
+            _subscriptionMessage.value = uiText("已添加，正在拉取…", "Added. Updating…")
             updateSubscriptionByName(alias)
         }
     }
@@ -255,7 +260,7 @@ class VpnViewModel @Inject constructor(
             _subscriptionUpdating.value = true
             try {
                 val url = credentialStore.get(sub.urlAlias) ?: run {
-                    _subscriptionMessage.value = "无法取得订阅地址"
+                    _subscriptionMessage.value = uiText("无法取得订阅地址", "Subscription URL unavailable")
                     return@launch
                 }
                 when (val r = subscriptionFetcher.fetch(url)) {
@@ -263,11 +268,11 @@ class VpnViewModel @Inject constructor(
                         importNodes(r.nodes)
                         nodeDao.updateSubscriptionTime(id, System.currentTimeMillis())
                         _subscriptionMessage.value =
-                            "更新成功：${r.nodes.size} 个节点" +
-                                if (r.failedLines.isNotEmpty()) "（${r.failedLines.size} 条失败）" else ""
+                            uiText("更新成功：${r.nodes.size} 个节点", "Updated ${r.nodes.size} nodes") +
+                                if (r.failedLines.isNotEmpty()) uiText("（${r.failedLines.size} 条失败）", " (${r.failedLines.size} failed)") else ""
                     }
                     is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Failure -> {
-                        _subscriptionMessage.value = "更新失败：${r.reason}"
+                        _subscriptionMessage.value = uiText("更新失败：${r.reason}", "Update failed: ${r.reason}")
                     }
                 }
             } finally {
@@ -280,7 +285,7 @@ class VpnViewModel @Inject constructor(
     fun deleteSubscription(id: Long) {
         viewModelScope.launch {
             nodeDao.deleteSubscription(id)
-            _subscriptionMessage.value = "已删除"
+            _subscriptionMessage.value = uiText("已删除", "Deleted")
         }
     }
 
@@ -291,10 +296,10 @@ class VpnViewModel @Inject constructor(
             when (val r = subscriptionFetcher.fetch(url)) {
                 is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Success -> {
                     importNodes(r.nodes)
-                    _subscriptionMessage.value = "拉取成功：${r.nodes.size} 个节点"
+                    _subscriptionMessage.value = uiText("拉取成功：${r.nodes.size} 个节点", "Fetched ${r.nodes.size} nodes")
                 }
                 is com.vpspilot.data.vpn.subscription.SubscriptionFetchResult.Failure -> {
-                    _subscriptionMessage.value = "拉取失败：${r.reason}"
+                    _subscriptionMessage.value = uiText("拉取失败：${r.reason}", "Fetch failed: ${r.reason}")
                 }
             }
         } finally {

@@ -1,5 +1,6 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -68,6 +70,7 @@ fun VpnScreen(
     nodes: List<NodeListItem> = emptyList(),
     connectedNodeId: Long? = null,
     isConnected: Boolean = false,
+    statusLabel: String = uiText("未连接", "Disconnected"),
     isTestingAll: Boolean = false,
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
@@ -75,6 +78,7 @@ fun VpnScreen(
     onAddNode: () -> Unit = {},
     onImportNode: () -> Unit = {},
     onOpenSubscriptions: () -> Unit = {},
+    routeLocked: Boolean = false,
     nodeError: String? = null
 ) {
     val current = nodes.firstOrNull { it.id == connectedNodeId }
@@ -88,7 +92,7 @@ fun VpnScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "添加节点")
+                Icon(Icons.Default.Add, contentDescription = uiText("添加节点", "Add node"))
             }
         }
     ) { innerPadding ->
@@ -106,7 +110,7 @@ fun VpnScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "VPN 节点",
+                    text = uiText("VPN 节点", "VPN nodes"),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -114,14 +118,14 @@ fun VpnScreen(
                     IconButton(onClick = onOpenSubscriptions) {
                         Icon(
                             imageVector = Icons.Outlined.CloudDownload,
-                            contentDescription = "订阅管理",
+                            contentDescription = uiText("订阅管理", "Subscriptions"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onImportNode) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = "导入节点",
+                            contentDescription = uiText("导入节点", "Import nodes"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -134,7 +138,7 @@ fun VpnScreen(
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Speed,
-                            contentDescription = "批量测速",
+                            contentDescription = uiText("批量测速", "Test all"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -142,9 +146,35 @@ fun VpnScreen(
                 }
             }
 
+            val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vpn_route", 0)
+            val rules = androidx.compose.runtime.remember(prefs) {
+                androidx.compose.runtime.mutableStateOf(prefs.getBoolean("rules", true))
+            }
+            val locked = isConnected || routeLocked
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(true, false).forEach { useRules ->
+                    androidx.compose.material3.FilterChip(
+                        selected = rules.value == useRules,
+                        enabled = !locked,
+                        onClick = {
+                            prefs.edit().putBoolean("rules", useRules).apply()
+                            rules.value = useRules
+                        },
+                        label = { Text(if (useRules) uiText("规则代理", "Rules") else uiText("全局代理", "Global")) }
+                    )
+                }
+            }
+            Text(
+                (if (rules.value) uiText("名单内域名及 VPN DNS 走代理，其余直连", "Listed domains and VPN DNS use the proxy. Other traffic goes direct.") else uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")) +
+                    (if (locked) uiText(" · 断开后可切换", " · Disconnect to switch") else ""),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = Spacing.xl).padding(bottom = 8.dp)
+            )
             // 连接状态卡
             VpnStatusCard(
                 node = current,
+                statusLabel = statusLabel,
                 isConnected = isConnected,
                 onToggle = onToggleConnection,
                 modifier = Modifier.padding(horizontal = Spacing.xl)
@@ -152,20 +182,20 @@ fun VpnScreen(
 
             Spacer(Modifier.height(Spacing.lg))
 
+            if (nodeError != null) {
+                Text(
+                    text = nodeError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = Spacing.xl)
+                )
+            }
             if (nodes.isEmpty()) {
                 Column {
-                    if (nodeError != null) {
-                        Text(
-                            text = nodeError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = Spacing.xl)
-                        )
-                    }
                     EmptyState(
-                        title = "暂无节点",
-                        description = "支持手动添加、URI 导入、剪贴板导入和二维码扫描。",
-                        actionText = "添加节点",
+                        title = uiText("暂无节点", "No nodes"),
+                        description = uiText("支持手动添加、URI 导入、剪贴板导入和二维码扫描。", "Add a node or import a link."),
+                        actionText = uiText("添加节点", "Add node"),
                         onAction = onAddNode
                     )
                 }
@@ -197,6 +227,7 @@ fun VpnScreen(
 private fun VpnStatusCard(
     node: NodeListItem?,
     isConnected: Boolean,
+    statusLabel: String,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -213,14 +244,14 @@ private fun VpnStatusCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isConnected) "已连接" else "未连接",
+                        text = statusLabel,
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = node?.name ?: "未选择节点",
+                    text = node?.name ?: uiText("未选择节点", "No node selected"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -257,7 +288,7 @@ private fun VpnStatusCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.PowerSettingsNew,
-                        contentDescription = if (isConnected) "断开" else "连接",
+                        contentDescription = if (isConnected) uiText("断开", "Disconnect") else uiText("连接", "Connect"),
                         tint = if (isConnected) StatusGood else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(26.dp)
                     )
@@ -301,8 +332,11 @@ private fun NodeRow(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = node.region.ifEmpty { "??" },
+                if (node.region.isBlank()) {
+                    Icon(Icons.Outlined.Dns, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+                } else Text(
+                    text = node.region,
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -324,7 +358,7 @@ private fun NodeRow(
                         Spacer(Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "当前选中",
+                            contentDescription = uiText("当前选中", "Selected"),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -341,7 +375,7 @@ private fun NodeRow(
             Column(horizontalAlignment = Alignment.End) {
                 if (node.isOnline == false) {
                     Text(
-                        text = "离线",
+                        text = uiText("测速失败", "Failed"),
                         style = MaterialTheme.typography.labelSmall,
                         color = StatusBad
                     )

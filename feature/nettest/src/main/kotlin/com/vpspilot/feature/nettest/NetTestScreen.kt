@@ -1,5 +1,6 @@
 package com.vpspilot.feature.nettest
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -48,15 +49,7 @@ import com.vpspilot.core.design.theme.latencyColor
 import com.vpspilot.core.ui.component.LatencyCell
 import com.vpspilot.core.ui.component.EmptyState
 
-/**
- * 测速页面。
- *
- * 四个子视图（Tab 切换）：
- * 1. 节点测速（单节点 / 多节点对比）
- * 2. 网站测试（多网站）
- * 3. 矩阵视图（节点 × 网站 延迟热力表）
- * 4. 历史记录
- */
+/** 节点与站点的本次测速结果。 */
 @Composable
 fun NetTestScreen(
     modifier: Modifier = Modifier,
@@ -64,11 +57,9 @@ fun NetTestScreen(
     matrixSites: List<String> = emptyList(),
     matrixData: Map<String, Map<String, Int?>> = emptyMap(),
     isTesting: Boolean = false,
-    onStartTest: () -> Unit = {}
+    message: String,
+    onStartTest: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("节点测速", "网站测试", "矩阵对比", "历史记录")
-
     Column(modifier = modifier.fillMaxSize()) {
         // 标题
         Row(
@@ -79,13 +70,12 @@ fun NetTestScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "网络测速",
+                text = uiText("网络测速", "Network test"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Button(
-                onClick = onStartTest,
-                enabled = !isTesting
+                onClick = onStartTest
             ) {
                 if (isTesting) {
                     CircularProgressIndicator(
@@ -94,7 +84,7 @@ fun NetTestScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("测试中")
+                    Text(uiText("取消", "Cancel"))
                 } else {
                     Icon(
                         imageVector = Icons.Outlined.PlayArrow,
@@ -102,58 +92,28 @@ fun NetTestScreen(
                         modifier = Modifier.width(18.dp).height(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("开始测试")
+                    Text(uiText("开始测试", "Start test"))
                 }
             }
         }
 
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.primary
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
-                    }
-                )
+        Text(message, modifier = Modifier.padding(horizontal = Spacing.xl))
+        Text(
+            uiText("VLESS / HY2 · 测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。", "VLESS / HY2 · Separate node connections. YouTube tests robots.txt only, not video playback or the system VPN."),
+            modifier = Modifier.padding(horizontal = Spacing.xl, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall
+        )
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.TextButton(onClick = {
+            try {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://www.youtube.com/")))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(context, uiText("未找到可打开链接的应用", "No app can open this link"), android.widget.Toast.LENGTH_SHORT).show()
             }
-        }
-
-        when (selectedTab) {
-            0 -> NodeSpeedTestTab()
-            1 -> SiteTestTab()
-            2 -> MatrixTab(
-                nodes = matrixNodes,
-                sites = matrixSites,
-                data = matrixData
-            )
-            3 -> HistoryTab()
-        }
+        }) { Text(uiText("用外部应用验证 YouTube（当前系统网络）", "Open YouTube on current network")) }
+        MatrixTab(matrixNodes, matrixSites, matrixData)
     }
-}
-
-@Composable
-private fun NodeSpeedTestTab() {
-    EmptyState(
-        title = "节点测速",
-        description = "选择节点后点击右上角「开始测试」，将依次测量 DNS、建连、TLS 握手与首字节耗时。"
-    )
-}
-
-@Composable
-private fun SiteTestTab() {
-    EmptyState(
-        title = "网站测试",
-        description = "可一次测试多个站点，结果为各站点分阶段耗时与可用性。"
-    )
 }
 
 /**
@@ -171,13 +131,14 @@ private fun MatrixTab(
 ) {
     if (nodes.isEmpty() || sites.isEmpty()) {
         EmptyState(
-            title = "矩阵对比",
-            description = "添加节点与测速站点后，可在此对比不同节点访问各网站的延迟。"
+            title = uiText("矩阵对比", "Comparison"),
+            description = uiText("添加节点与测速站点后，可在此对比不同节点访问各网站的延迟。", "Add nodes and sites to compare latency.")
         )
         return
     }
 
-    val cellWidth = 62.dp
+    val scroll = rememberScrollState()
+    val cellWidth = 78.dp
     val nameWidth = 110.dp
 
     Column(
@@ -194,12 +155,12 @@ private fun MatrixTab(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                text = "节点 / 站点",
+                text = uiText("节点 / 站点", "Node / Site"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(nameWidth).padding(start = 8.dp)
             )
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            Row(modifier = Modifier.horizontalScroll(scroll)) {
                 sites.forEach { site ->
                     Text(
                         text = site,
@@ -216,7 +177,7 @@ private fun MatrixTab(
 
         Spacer(Modifier.height(4.dp))
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(nodes.size) { rowIndex ->
                 val nodeName = nodes[rowIndex]
                 Row(
@@ -235,10 +196,14 @@ private fun MatrixTab(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.width(nameWidth).padding(start = 8.dp)
                     )
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    Row(modifier = Modifier.horizontalScroll(scroll)) {
                         sites.forEach { site ->
                             val value = data[nodeName]?.get(site)
-                            LatencyCell(
+                            if (!data[nodeName].orEmpty().containsKey(site)) {
+                                Text("—", Modifier.width(cellWidth), textAlign = TextAlign.Center)
+                            } else if (value == null) {
+                                Text(uiText("失败", "Failed"), Modifier.width(cellWidth), color = StatusBad, textAlign = TextAlign.Center)
+                            } else LatencyCell(
                                 latency = value,
                                 compact = true,
                                 modifier = Modifier.width(cellWidth)
@@ -258,7 +223,7 @@ private fun MatrixTab(
             LegendItem(color = latencyColor(80), label = "< 200ms")
             LegendItem(color = latencyColor(350), label = "200-500ms")
             LegendItem(color = latencyColor(700), label = "> 500ms")
-            LegendItem(color = StatusNeutral, label = "未测")
+            LegendItem(color = StatusNeutral, label = uiText("未测", "Untested"))
         }
     }
 }
@@ -279,12 +244,4 @@ private fun LegendItem(color: androidx.compose.ui.graphics.Color, label: String)
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-@Composable
-private fun HistoryTab() {
-    EmptyState(
-        title = "历史记录",
-        description = "历次测速结果会按时间保存，可查看延迟变化趋势。"
-    )
 }

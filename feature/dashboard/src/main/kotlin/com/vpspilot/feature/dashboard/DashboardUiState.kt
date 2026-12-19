@@ -9,6 +9,9 @@ import com.vpspilot.core.model.UiState
  * 明确区分「加载 / 成功 / 空 / 错误」，供不同状态的 UI 呈现。
  */
 data class DashboardUiState(
+    val liveVpn: com.vpspilot.core.model.VpnState = com.vpspilot.core.model.VpnState.Disconnected,
+    val selectedServer: ServerOption? = null,
+    val pendingKey: DashboardKey? = null,
     val dataState: UiState<DashboardData> = UiState.Loading,
 
     /** 是否正在手动刷新 */
@@ -16,6 +19,9 @@ data class DashboardUiState(
 
     /** 是否正在测试网站延迟 */
     val isTestingSites: Boolean = false,
+    val probeLabel: String = "",
+    val results: Map<String, Int?> = emptyMap(),
+    val targets: List<String> = emptyList(),
 
     /** 是否正在切换服务器 */
     val isSwitchingServer: Boolean = false,
@@ -37,7 +43,10 @@ data class ServerOption(
 /**
  * 首页用户事件。
  */
+data class DashboardKey(val serverId: Long, val host: String, val port: Int, val type: String, val hex: String)
+
 sealed interface DashboardEvent {
+    data class Trust(val key: DashboardKey) : DashboardEvent
     /** 手动刷新 */
     data object Refresh : DashboardEvent
 

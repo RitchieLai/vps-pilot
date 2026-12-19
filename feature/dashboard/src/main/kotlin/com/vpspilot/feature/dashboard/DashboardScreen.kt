@@ -1,5 +1,6 @@
 package com.vpspilot.feature.dashboard
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,37 +72,11 @@ fun DashboardScreen(
             onEvent = onEvent
         )
 
-        when (val ds = state.dataState) {
-            is UiState.Loading -> LoadingState()
-            is UiState.Empty -> EmptyState(
-                title = "还没有服务器",
-                description = "前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。"
-            )
-            is UiState.Error -> {
-                if (ds.isNetworkError) {
-                    NetworkErrorState(
-                        description = ds.message,
-                        onRetry = { onEvent(DashboardEvent.Refresh) }
-                    )
-                } else if (ds.isPermissionDenied) {
-                    com.vpspilot.core.ui.component.PermissionDeniedState(
-                        description = ds.message
-                    )
-                } else {
-                    ConnectionFailedState(
-                        description = ds.message,
-                        onRetry = { onEvent(DashboardEvent.Refresh) }
-                    )
-                }
-            }
-            is UiState.Success -> {
-                DashboardContent(
-                    data = ds.data,
-                    state = state,
-                    onEvent = onEvent
-                )
-            }
-        }
+        DashboardContent(
+            data = (state.dataState as? UiState.Success)?.data,
+            state = state,
+            onEvent = onEvent
+        )
     }
 }
 
@@ -132,7 +107,7 @@ private fun DashboardTopBar(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = data?.serverName ?: "选择服务器",
+                            text = state.selectedServer?.name ?: data?.serverName ?: uiText("选择服务器", "Select server"),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.SemiBold,
@@ -142,7 +117,7 @@ private fun DashboardTopBar(
                         )
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = "切换服务器",
+                            contentDescription = uiText("切换服务器", "Switch server"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -181,7 +156,7 @@ private fun DashboardTopBar(
                                     color = com.vpspilot.core.design.theme.statusColor(srv.isOnline),
                                     size = 7
                                 )
-                                Text(srv.name)
+                                Text(if (srv.id == state.selectedServer?.id) "✓  ${srv.name}" else srv.name)
                             }
                         },
                         onClick = {
@@ -206,7 +181,7 @@ private fun DashboardTopBar(
             } else {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "刷新",
+                    contentDescription = uiText("刷新", "Refresh"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -219,7 +194,7 @@ private fun DashboardTopBar(
  */
 @Composable
 private fun DashboardContent(
-    data: DashboardData,
+    data: DashboardData?,
     state: DashboardUiState,
     onEvent: (DashboardEvent) -> Unit
 ) {
@@ -236,25 +211,64 @@ private fun DashboardContent(
         // 1. VPN 连接卡片
         item {
             VpnConnectionCard(
-                vpnState = data.vpnState,
+                vpnState = state.liveVpn,
                 onToggle = { onEvent(DashboardEvent.ToggleVpnConnection) }
             )
         }
 
+        if (data == null) item {
+            when (val ds = state.dataState) {
+                is UiState.Empty -> androidx.compose.material3.TextButton(
+                    onClick = { onEvent(DashboardEvent.OpenTerminal) }
+                ) { Text(uiText("前往服务器页添加 VPS", "Add a VPS under Servers")) }
+                is UiState.Loading -> Text(uiText("正在读取服务器状态…", "Loading server status…"))
+                is UiState.Error -> {
+                val key = state.pendingKey
+                if (key != null) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.xl)) {
+                        Text(ds.message, style = MaterialTheme.typography.titleMedium)
+                        Text("${key.host}:${key.port} · ${key.type}", modifier = Modifier.padding(vertical = 12.dp))
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(com.vpspilot.core.model.HostFingerprint.display(key.hex))
+                        }
+                        Text(uiText("请通过 VPS 控制台独立核对同类型主机指纹。如不一致，请勿信任。", "Verify the same key type in your VPS console. Reject mismatches."),
+                            modifier = Modifier.padding(vertical = 16.dp))
+                        androidx.compose.material3.Button(onClick = { onEvent(DashboardEvent.Trust(key)) }) {
+                            Text(uiText("已核对并信任，开始监控", "Verified · Trust and monitor"))
+                        }
+                    }
+
+                } else {
+                    Column {
+                        Text(ds.message, color = MaterialTheme.colorScheme.error)
+                        androidx.compose.material3.TextButton(onClick = { onEvent(DashboardEvent.Refresh) }) {
+                            Text(uiText("重新连接", "Retry"))
+                        }
+                    }
+                }
+                }
+                is UiState.Success -> Unit
+            }
+        }
+
         // 2. CPU / 内存 / 磁盘 三环
         item {
-            ResourceRingCard(data = data)
+            if (data != null) ResourceRingCard(data = data)
+            else PendingMetrics(uiText("系统资源", "System resources"),
+                listOf("CPU", uiText("内存", "Memory"), uiText("磁盘", "Disk")))
         }
 
         // 3. 实时网络折线图
         item {
-            NetworkChartCard(data = data)
+            if (data != null) NetworkChartCard(data = data)
+            else PendingMetrics(uiText("实时网络", "Network"),
+                listOf(uiText("↓ 下载", "↓ Download"), uiText("↑ 上传", "↑ Upload")))
         }
 
         // 4. 常用网站延迟
         item {
             SiteLatencyCard(
-                sites = data.siteLatencies,
+                state = state,
                 isTesting = state.isTestingSites,
                 onRetest = { onEvent(DashboardEvent.RetestSites) }
             )
@@ -268,6 +282,24 @@ private fun DashboardContent(
                 onDiagnostics = { onEvent(DashboardEvent.OpenDiagnostics) },
                 onLogs = { onEvent(DashboardEvent.OpenLogs) }
             )
+        }
+    }
+}
+
+@Composable
+private fun PendingMetrics(title: String, labels: List<String>) {
+    com.vpspilot.core.ui.component.VpsCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(Spacing.md))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                labels.forEach { label ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("—", style = MaterialTheme.typography.headlineSmall)
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

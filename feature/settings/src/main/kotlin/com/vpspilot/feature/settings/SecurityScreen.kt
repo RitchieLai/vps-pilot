@@ -1,5 +1,6 @@
 package com.vpspilot.feature.settings
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,11 +45,11 @@ fun SecurityScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "安全中心",
+                text = uiText("安全中心", "Security center"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text(uiText("返回", "Back")) }
         }
 
         LazyColumn(
@@ -59,13 +60,13 @@ fun SecurityScreen(
                 VpsCard {
                     Column {
                         Text(
-                            text = "已固定的 Host Key 指纹",
+                            text = uiText("已固定的 Host Key 指纹", "Pinned host keys"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "首次连接服务器时确认的指纹会保存在此。\n" +
-                                "若指纹发生变化，连接会被阻止并要求核验。",
+                            text = uiText("首次连接服务器时确认的指纹会保存在此。\n", "Fingerprints confirmed on first connection are stored here.\n") +
+                                uiText("若指纹发生变化，连接会被阻止并要求核验。", "A changed key blocks login until verified."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp)
@@ -78,7 +79,7 @@ fun SecurityScreen(
                 item {
                     VpsCard {
                         Text(
-                            text = "暂无已固定指纹",
+                            text = uiText("暂无已固定指纹", "No pinned keys"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -102,7 +103,7 @@ fun SecurityScreen(
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                             TextButton(onClick = { onClearFingerprint(host) }) {
-                                Text("清除")
+                                Text(uiText("清除", "Clear"))
                             }
                         }
                     }

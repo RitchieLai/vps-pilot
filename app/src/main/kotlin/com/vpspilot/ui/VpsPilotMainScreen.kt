@@ -1,5 +1,8 @@
 package com.vpspilot.ui
 
+import com.vpspilot.core.model.uiText
+import com.vpspilot.core.model.connectionLabel
+import com.vpspilot.core.model.isActiveConnection
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +12,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.repeatOnLifecycle
+import com.vpspilot.feature.dashboard.DashboardEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -57,14 +62,52 @@ import com.vpspilot.navigation.TopLevelDestination
 fun VpsPilotMainScreen(
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val navController = rememberNavController()
+    val vpnVm: VpnViewModel = hiltViewModel()
+    val nodes by vpnVm.nodes.collectAsStateWithLifecycle()
+    val nodeError by vpnVm.nodeError.collectAsStateWithLifecycle()
+    val vpnState by vpnVm.vpnState.collectAsStateWithLifecycle()
+    val testing by vpnVm.isTestingAll.collectAsStateWithLifecycle()
+    val selectedNode by vpnVm.selectedNodeId.collectAsStateWithLifecycle()
+    val activeId by com.vpspilot.data.vpn.service.VpsPilotVpnService.activeId.collectAsStateWithLifecycle()
+    val failure by com.vpspilot.data.vpn.service.VpsPilotVpnService.failure.collectAsStateWithLifecycle()
+    val consent = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) vpnVm.toggleConnection()
+        else vpnVm.permissionDenied()
+    }
+    val startOrStop = {
+        val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") })
+            android.net.VpnService.prepare(context) else null
+        if (request != null) consent.launch(request) else vpnVm.toggleConnection()
+    }
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) android.widget.Toast.makeText(context,
+            uiText("通知未获授权，可在系统应用设置中开启 VPN 通知", "Enable VPN notifications in system settings."), android.widget.Toast.LENGTH_LONG).show()
+        if (activeId == null) startOrStop()
+    }
+    val toggleVpn: () -> Unit = {
+        if (activeId == null && android.os.Build.VERSION.SDK_INT >= 33 &&
+            nodes.any { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") } &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else startOrStop()
+    }
+    val liveVpn = if (vpnState == com.vpspilot.core.model.VpnState.Disconnected && failure != null)
+        com.vpspilot.core.model.VpnState.Error(failure.orEmpty(), com.vpspilot.core.model.VpnError.CORE_START_FAILED)
+    else vpnState
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            NavigationBar(
+            if (TopLevelDestination.entries.any { it.route == currentDestination?.route }) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 TopLevelDestination.entries.forEach { destination ->
@@ -107,10 +150,44 @@ fun VpsPilotMainScreen(
             startDestination = TopLevelDestination.DASHBOARD.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(TopLevelDestination.DASHBOARD.route) {
+            composable(TopLevelDestination.DASHBOARD.route) { entry ->
                 val vm: DashboardViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
-                DashboardScreen(state = state, onEvent = vm::onEvent)
+                androidx.compose.runtime.LaunchedEffect(entry) {
+                    entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { vm.monitor() }
+                }
+                val probeVm: ProbeViewModel = hiltViewModel()
+                val probe by probeVm.state.collectAsStateWithLifecycle()
+                val retest = {
+                    val active = com.vpspilot.data.vpn.service.VpsPilotVpnService.activeId.value
+                    probeVm.dashboard(active ?: context.getSharedPreferences("vpn_selection", 0).getLong("id", -1))
+                }
+                androidx.compose.runtime.LaunchedEffect(entry) { retest() }
+                DashboardScreen(state = state.copy(liveVpn = liveVpn, isTestingSites = probe.running,
+                    probeLabel = probe.message, results = probe.rows.values.firstOrNull().orEmpty(),
+                    targets = probeVm.sites.keys.toList()), onEvent = { event ->
+                    when (event) {
+                        DashboardEvent.ToggleVpnConnection -> {
+                            if (activeId == null && nodes.none { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") })
+                                navController.navigate(TopLevelDestination.VPN.route)
+                            else toggleVpn()
+                        }
+                        DashboardEvent.RetestSites -> retest()
+                        DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
+                        DashboardEvent.OpenTerminal -> {
+                            val data = (state.dataState as? com.vpspilot.core.model.UiState.Success)?.data
+                            navController.navigate((state.selectedServer?.id ?: data?.currentServerId)?.let { "terminal/$it" } ?: TopLevelDestination.SERVERS.route)
+                        }
+                        DashboardEvent.OpenFiles, DashboardEvent.OpenLogs -> {
+                            val id = state.selectedServer?.id
+                            val mode = if (event == DashboardEvent.OpenLogs) "logs" else "files"
+                            navController.navigate(if (id == null) TopLevelDestination.SERVERS.route else "remote/$mode/$id") {
+                                launchSingleTop = true
+                            }
+                        }
+                        else -> vm.onEvent(event)
+                    }
+                })
             }
             composable(TopLevelDestination.SERVERS.route) {
                 val vm: ServersViewModel = hiltViewModel()
@@ -125,6 +202,7 @@ fun VpsPilotMainScreen(
                     selectedId = selected,
                     isRefreshing = refreshing,
                     privacyMode = settings.privacyMode,
+                    onTerminal = { navController.navigate("terminal/$it") { launchSingleTop = true } },
                     onSelect = vm::select,
                     onAdd = { navController.navigate("server_form") },
                     onRefresh = vm::refresh,
@@ -132,26 +210,33 @@ fun VpsPilotMainScreen(
                 )
             }
             composable(TopLevelDestination.VPN.route) {
-                val vm: VpnViewModel = hiltViewModel()
-                val nodes by vm.nodes.collectAsStateWithLifecycle()
-                val nodeError by vm.nodeError.collectAsStateWithLifecycle()
-                val vpnState by vm.vpnState.collectAsStateWithLifecycle()
-                val testing by vm.isTestingAll.collectAsStateWithLifecycle()
                 VpnScreen(
+                    routeLocked = activeId != null,
+                    connectedNodeId = activeId ?: selectedNode,
+                    statusLabel = liveVpn.connectionLabel(),
                     nodes = nodes,
-                    isConnected = vpnState is com.vpspilot.core.model.VpnState.Connected,
+                    isConnected = liveVpn.isActiveConnection,
                     isTestingAll = testing,
-                    onSelectNode = vm::selectNode,
-                    onToggleConnection = vm::toggleConnection,
-                    onTestAll = vm::testAll,
+                    onSelectNode = vpnVm::selectNode,
+                    onToggleConnection = toggleVpn,
+                    onTestAll = vpnVm::testAll,
                     onAddNode = { navController.navigate("node_form") },
                     onImportNode = { navController.navigate("node_import") },
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
-                    nodeError = nodeError
+                    nodeError = nodeError ?: failure ?: (vpnState as? com.vpspilot.core.model.VpnState.Error)?.message
                 )
             }
             composable(TopLevelDestination.NETTEST.route) {
-                NetTestScreen()
+                val vm: ProbeViewModel = hiltViewModel()
+                val probe by vm.state.collectAsStateWithLifecycle()
+                NetTestScreen(
+                    matrixNodes = probe.rows.keys.toList(),
+                    matrixSites = vm.sites.keys.toList(),
+                    matrixData = probe.rows,
+                    message = probe.message,
+                    isTesting = probe.running,
+                    onStartTest = vm::toggle
+                )
             }
             composable(TopLevelDestination.SETTINGS.route) {
                 val vm: SettingsViewModel = hiltViewModel()
@@ -198,17 +283,23 @@ fun VpsPilotMainScreen(
             // 关于
             composable("about") {
                 AboutScreen(
+                    versionName = com.vpspilot.BuildConfig.VERSION_NAME,
+                    versionCode = com.vpspilot.BuildConfig.VERSION_CODE,
                     onBack = { navController.popBackStack() }
                 )
             }
             // 服务器添加表单
             composable("server_form") {
                 val vm: ServersViewModel = hiltViewModel()
+                val saveError by vm.serverError.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(saveError) {
+                    if (saveError != null) android.widget.Toast.makeText(context,
+                        uiText("保存未完全成功，请核对输入并检查已保存的条目", "Some entries failed to save. Check the saved entries."), android.widget.Toast.LENGTH_LONG).show()
+                }
                 ServerFormScreen(
                     onCancel = { navController.popBackStack() },
                     onSave = { form ->
-                        vm.saveServer(form)
-                        navController.popBackStack()
+                        vm.saveServer(form) { navController.popBackStack() }
                     }
                 )
             }
@@ -238,22 +329,30 @@ fun VpsPilotMainScreen(
             // 节点导入（URI 粘贴）
             composable("node_import") {
                 val vm: VpnViewModel = hiltViewModel()
+                val saveError by vm.nodeError.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(saveError) {
+                    if (saveError != null) android.widget.Toast.makeText(context,
+                        saveError, android.widget.Toast.LENGTH_LONG).show()
+                }
                 NodeImportScreen(
                     onCancel = { navController.popBackStack() },
                     onImport = { nodes ->
-                        vm.importNodes(nodes)
-                        navController.popBackStack()
+                        vm.importNodes(nodes) { navController.popBackStack() }
                     }
                 )
             }
             // 节点添加表单
             composable("node_form") {
                 val vm: VpnViewModel = hiltViewModel()
+                val saveError by vm.nodeError.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(saveError) {
+                    if (saveError != null) android.widget.Toast.makeText(context,
+                        saveError, android.widget.Toast.LENGTH_LONG).show()
+                }
                 NodeFormScreen(
                     onCancel = { navController.popBackStack() },
                     onSave = { form ->
-                        vm.saveNode(form)
-                        navController.popBackStack()
+                        vm.saveNode(form) { navController.popBackStack() }
                     }
                 )
             }
@@ -262,10 +361,28 @@ fun VpsPilotMainScreen(
                 HistoryScreen()
             }
             // SSH 终端（二级页面）
-            composable("terminal") {
+            composable("remote/{mode}/{serverId}") { entry ->
+                val id = requireNotNull(entry.arguments?.getString("serverId")?.toLongOrNull())
+                com.vpspilot.feature.terminal.RemoteScreen(
+                    id, entry.arguments?.getString("mode") == "logs",
+                    onExit = { navController.popBackStack() }
+                )
+            }
+            composable("terminal/{serverId}") { entry ->
                 val vm: TerminalViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
-                TerminalScreen(state = state, onEvent = vm::onEvent)
+                val id = entry.arguments?.getString("serverId")?.toLongOrNull()
+                androidx.compose.runtime.LaunchedEffect(id) { id?.let { vm.connect(it) } }
+                TerminalScreen(state = state, onBack = { navController.popBackStack() }, onEvent = vm::onEvent)
+                state.pendingKey?.let { key ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { vm.confirmKey(false) },
+                        title = { Text(uiText("首次连接 · 核对主机指纹", "Verify host key")) },
+                        text = { Text(uiText("${key.host}:${key.port} · ${key.type}\n主机指纹\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\n请通过服务器控制台独立核对后再信任。", "${key.host}:${key.port} · ${key.type}\nFingerprint\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\nVerify independently in the VPS console before trusting.")) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(true) }) { Text(uiText("已核对并信任", "Verified · Trust")) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(false) }) { Text(uiText("取消", "Cancel")) } }
+                    )
+                }
             }
         }
     }

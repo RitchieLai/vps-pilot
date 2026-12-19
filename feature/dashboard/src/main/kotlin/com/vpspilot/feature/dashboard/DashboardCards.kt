@@ -1,7 +1,9 @@
 package com.vpspilot.feature.dashboard
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +47,9 @@ import com.vpspilot.core.design.theme.StatusNeutral
 import com.vpspilot.core.design.theme.StatusWarn
 import com.vpspilot.core.model.DashboardData
 import com.vpspilot.core.model.SiteLatency
-import com.vpspilot.core.model.VpnUiState
+import com.vpspilot.core.model.VpnState
+import com.vpspilot.core.model.connectionLabel
+import com.vpspilot.core.model.isActiveConnection
 import com.vpspilot.core.ui.component.CardHeader
 import com.vpspilot.core.ui.component.DualLineChart
 import com.vpspilot.core.ui.component.KeyValueRow
@@ -64,13 +69,13 @@ import com.vpspilot.core.ui.util.formatDuration
  */
 @Composable
 fun VpnConnectionCard(
-    vpnState: VpnUiState,
+    vpnState: VpnState,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val connected = vpnState is VpnUiState.Connected
-    val connecting = vpnState is VpnUiState.Connecting
-    val failed = vpnState is VpnUiState.Failed
+    val connected = vpnState.isActiveConnection
+    val connecting = !connected && vpnState !is VpnState.Error && vpnState != VpnState.Disconnected
+    val failed = vpnState is VpnState.Error
 
     val dotColor = when {
         connected -> StatusGood
@@ -78,12 +83,7 @@ fun VpnConnectionCard(
         failed -> StatusBad
         else -> StatusNeutral
     }
-    val statusText = when (vpnState) {
-        is VpnUiState.Connected -> "已连接"
-        is VpnUiState.Connecting -> "连接中…"
-        is VpnUiState.Failed -> "连接失败"
-        VpnUiState.Disconnected -> "未连接"
-    }
+    val statusText = vpnState.connectionLabel()
 
     VpsCard(modifier = modifier) {
         Column {
@@ -123,7 +123,7 @@ fun VpnConnectionCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
-                            contentDescription = if (connected) "断开" else "连接",
+                            contentDescription = if (connected) uiText("断开", "Disconnect") else uiText("连接", "Connect"),
                             tint = if (connected) StatusBad else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(26.dp)
                         )
@@ -131,7 +131,7 @@ fun VpnConnectionCard(
                 }
             }
 
-            if (vpnState is VpnUiState.Connected) {
+            if (vpnState is VpnState.Connected) {
                 Spacer(Modifier.height(Spacing.lg))
 
                 // 协议 + 节点
@@ -150,52 +150,31 @@ fun VpnConnectionCard(
 
                 Spacer(Modifier.height(Spacing.lg))
 
-                KeyValueRow(
-                    label = "出口 IP",
-                    value = vpnState.exitIp ?: "—",
-                    mono = true
-                )
-                Spacer(Modifier.height(6.dp))
-                KeyValueRow(
-                    label = "连接时长",
-                    value = formatDuration(System.currentTimeMillis() - vpnState.connectedSince),
-                    mono = true
-                )
-
-                Spacer(Modifier.height(Spacing.md))
-                // 实时速率
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-                ) {
-                    SpeedPill(
-                        label = "↑ 上传",
-                        value = formatBytesPerSec(vpnState.uploadBps),
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SpeedPill(
-                        label = "↓ 下载",
-                        value = formatBytesPerSec(vpnState.downloadBps),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
+                vpnState.exitIp?.let { ip ->
+                    KeyValueRow(label = uiText("出口 IP", "Exit IP"), value = ip, mono = true)
                 }
-            } else if (connecting && vpnState is VpnUiState.Connecting) {
-                Spacer(Modifier.height(Spacing.lg))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "正在连接 ${vpnState.nodeName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (vpnState.connectedSince > 0L) {
+                    val elapsed by androidx.compose.runtime.produceState(
+                        initialValue = System.currentTimeMillis() - vpnState.connectedSince,
+                        key1 = vpnState.connectedSince
+                    ) {
+                        while (true) {
+                            value = (System.currentTimeMillis() - vpnState.connectedSince).coerceAtLeast(0L)
+                            kotlinx.coroutines.delay(1000L)
+                        }
+                    }
+                    KeyValueRow(label = uiText("连接时长", "Duration"), value = formatDuration(elapsed), mono = true)
                 }
-            } else if (failed && vpnState is VpnUiState.Failed) {
+            } else if (vpnState is VpnState.ProxyOnly) {
+                Text(vpnState.nodeName)
+            } else if (connecting) {
+                val name = when (vpnState) {
+                    is VpnState.Connecting -> vpnState.nodeName
+                    is VpnState.Reconnecting -> vpnState.nodeName
+                    else -> null
+                }
+                if (name != null) Text(name)
+            } else if (failed && vpnState is VpnState.Error) {
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     text = vpnState.message,
@@ -205,7 +184,7 @@ fun VpnConnectionCard(
             } else {
                 Spacer(Modifier.height(Spacing.md))
                 Text(
-                    text = "点击电源按钮连接代理",
+                    text = uiText("点击电源按钮连接代理", "Tap power to connect"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -258,9 +237,9 @@ fun ResourceRingCard(
     VpsCard(modifier = modifier) {
         Column {
             CardHeader(
-                title = "系统资源",
+                title = uiText("系统资源", "System resources"),
                 subtitle = if (data.loadText.isNotEmpty()) {
-                    "负载 ${data.loadText} · 已运行 ${data.uptimeText}"
+                    uiText("负载 ${data.loadText} · 已运行 ${data.uptimeText}", "Load ${data.loadText} · Uptime ${data.uptimeText}")
                 } else null
             )
             Spacer(Modifier.height(Spacing.lg))
@@ -275,12 +254,12 @@ fun ResourceRingCard(
                 )
                 RingMetric(
                     percent = data.memPercent,
-                    label = "内存",
+                    label = uiText("内存", "Memory"),
                     detail = data.memDetail.ifEmpty { "${data.memPercent.toInt()}%" }
                 )
                 RingMetric(
                     percent = data.diskPercent,
-                    label = "磁盘",
+                    label = uiText("磁盘", "Disk"),
                     detail = data.diskDetail.ifEmpty { "${data.diskPercent.toInt()}%" }
                 )
             }
@@ -299,11 +278,11 @@ fun NetworkChartCard(
     VpsCard(modifier = modifier) {
         Column {
             CardHeader(
-                title = "实时网络",
+                title = uiText("实时网络", "Network"),
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LegendDot(color = MaterialTheme.colorScheme.primary, label = "下载")
-                        LegendDot(color = MaterialTheme.colorScheme.tertiary, label = "上传")
+                        LegendDot(color = MaterialTheme.colorScheme.primary, label = uiText("下载", "Download"))
+                        LegendDot(color = MaterialTheme.colorScheme.tertiary, label = uiText("上传", "Upload"))
                     }
                 }
             )
@@ -345,12 +324,12 @@ fun NetworkChartCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "累计 ↓ ${formatBytes(data.totalDownload)}",
+                    text = uiText("累计 ↓ ${formatBytes(data.totalDownload)}", "Total ↓ ${formatBytes(data.totalDownload)}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "累计 ↑ ${formatBytes(data.totalUpload)}",
+                    text = uiText("累计 ↑ ${formatBytes(data.totalUpload)}", "Total ↑ ${formatBytes(data.totalUpload)}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,45 +361,59 @@ private fun LegendDot(color: Color, label: String) {
  */
 @Composable
 fun SiteLatencyCard(
-    sites: List<SiteLatency>,
+    state: DashboardUiState,
     isTesting: Boolean,
     onRetest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     VpsCard(modifier = modifier) {
-        Column {
-            CardHeader(
-                title = "常用网站延迟",
-                trailing = {
-                    TextButton(
-                        onClick = onRetest,
-                        enabled = !isTesting
-                    ) {
-                        if (isTesting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("测试中…", style = MaterialTheme.typography.labelSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardHeader(title = uiText("常用网站延迟", "Website latency"), subtitle = state.probeLabel)
+            val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
+            // The last cell is the in-place refresh action.
+            (0..state.targets.size).toList().chunked(columns).forEach { indices ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    indices.forEach { index ->
+                        val name = state.targets.getOrNull(index)
+                        val tile = Modifier.weight(1f).aspectRatio(1f)
+                        val shape = RoundedCornerShape(14.dp)
+                        if (name == null) {
+                            Surface(onClick = onRetest, enabled = !isTesting, modifier = tile,
+                                color = MaterialTheme.colorScheme.primaryContainer, shape = shape) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    if (isTesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    else Text("↻", style = MaterialTheme.typography.titleLarge)
+                                    Text(if (isTesting) "${state.results.size}/${state.targets.size}"
+                                        else uiText("重测", "Retest"), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         } else {
-                            Text("重新测试", style = MaterialTheme.typography.labelSmall)
+                            val ms = state.results[name]
+                            val failed = name in state.results && ms == null
+                            val color = when {
+                                failed -> StatusBad
+                                ms == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                ms < 200 -> StatusGood
+                                ms <= 500 -> StatusWarn
+                                else -> StatusBad
+                            }
+                            Column(tile.background(color.copy(alpha = 0.12f), shape),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Spacer(Modifier.height(4.dp))
+                                Text(when {
+                                    ms != null -> ms.toString()
+                                    failed -> uiText("失败", "Failed")
+                                    isTesting -> "…"
+                                    else -> "—"
+                                }, color = color, style = MaterialTheme.typography.titleMedium)
+                                if (ms != null) Text("ms", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
-                }
-            )
-
-            if (sites.isEmpty()) {
-                Text(
-                    text = "暂无测试数据",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
-            } else {
-                Spacer(Modifier.height(Spacing.sm))
-                sites.forEach { site ->
-                    LatencyRow(name = site.name, latency = site.latencyMs)
+                    repeat(columns - indices.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -444,25 +437,25 @@ fun QuickActionsRow(
     ) {
         QuickActionButton(
             icon = Icons.Outlined.Terminal,
-            label = "SSH 终端",
+            label = uiText("SSH 终端", "SSH"),
             onClick = onTerminal,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.FolderOpen,
-            label = "文件管理",
+            label = uiText("文件管理", "Files"),
             onClick = onFiles,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.NetworkCheck,
-            label = "网络诊断",
+            label = uiText("网络诊断", "Diagnostics"),
             onClick = onDiagnostics,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.Article,
-            label = "查看日志",
+            label = uiText("查看日志", "Logs"),
             onClick = onLogs,
             modifier = Modifier.weight(1f)
         )

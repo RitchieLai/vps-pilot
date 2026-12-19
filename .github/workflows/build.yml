@@ -54,8 +54,34 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build release APK (unsigned, R8 enabled)
+      - name: Build release APK (unsigned, unshrunk)
         run: ./gradlew assembleRelease --stacktrace
+
+      - name: Check SSH reflection classes in release APK
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apk, = glob.glob("app/build/outputs/apk/release/*.apk")
+          with zipfile.ZipFile(apk) as z:
+              dex = [z.read(n) for n in z.namelist() if n.endswith(".dex")]
+              for cls in ("jce/Random", "JSch", "Session", "ChannelSftp", "ChannelShell"):
+                  descriptor = ("Lcom/jcraft/jsch/" + cls + ";").encode()
+                  if not any(descriptor in data for data in dex):
+                      raise SystemExit("Missing SSH class: " + cls)
+          PY
+
+      - name: Stage Android SDK signer for offline signing
+        run: |
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner.jar | sort -V | tail -1)"
+          test -s "$signer"
+          cp "$signer" "$RUNNER_TEMP/apksigner.jar"
+
+      - name: Upload Android SDK signer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-apksigner
+          path: ${{ runner.temp }}/apksigner.jar
+          retention-days: 1
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -25,7 +25,12 @@ data class ParsedNodeUri(
     val wsHost: String = "",
 
     /** 原始 URI（用于报错时定位） */
-    val rawUri: String = ""
+    val rawUri: String = "",
+    val flow: String = "",
+    val serviceName: String = "",
+    val hyPorts: String? = null,
+    val salamander: String = "",
+    val pin: String = ""
 )
 
 /**
@@ -139,7 +144,9 @@ object NodeUriParser {
                 transport = transport,
                 wsPath = q["path"] ?: "/",
                 wsHost = q["host"] ?: "",
-                rawUri = uri
+                rawUri = uri,
+                flow = q["flow"].orEmpty(),
+                serviceName = q["serviceName"].orEmpty()
             )
         )
     }
@@ -156,26 +163,31 @@ object NodeUriParser {
         if (at <= 0) {
             return UriParseResult.Failure("Hysteria2 链接缺少密码", uri)
         }
-        val password = authority.substring(0, at)
-        val hostPort = authority.substring(at + 1)
-
-        val (host, port) = splitHostPort(hostPort)
-            ?: return UriParseResult.Failure("无法解析主机与端口", uri)
-
-        val q = parseQuery(query)
-
-        return UriParseResult.Success(
-            ParsedNodeUri(
-                name = name.ifBlank { "$host:$port" },
-                protocol = NodeProtocol.HYSTERIA2,
-                server = host,
-                port = port,
-                credential = password,
-                security = NodeSecurity.TLS,
-                sni = q["sni"] ?: "",
-                rawUri = uri
-            )
-        )
+        val password = decode(authority.substring(0, at).replace("+", "%2B"))
+        val endpoint = authority.substring(at + 1).removeSuffix("/")
+        val q = parseQuery(query.replace("+", "%2B"))
+        val explicitPort = if (endpoint.startsWith("[")) endpoint.contains("]:") else ':' in endpoint
+        val host = (if (explicitPort) endpoint.substringBeforeLast(':') else endpoint).removeSurrounding("[", "]")
+        val ports = if (explicitPort) endpoint.substringAfterLast(':') else "443"
+        val range = q["mport"] ?: q["ports"] ?: ports
+        if (host.isBlank() || host.any { it.isWhitespace() || it == '/' } || password.isBlank() ||
+            !HyOptions.validPorts(ports) || !HyOptions.validPorts(range))
+            return UriParseResult.Failure("HY2 主机、密码或端口范围无效", "")
+        val port = ports.substringBefore(',').substringBefore('-').toInt()
+        val pin = (q["pinSHA256"] ?: q["pinsha256"] ?: q["pcs"]).orEmpty().replace(":", "")
+        if (!HyOptions.validPin(pin) || (listOf("insecure","allowInsecure").any {
+            q[it]?.lowercase() in listOf("1","true") } && pin.isEmpty()))
+            return UriParseResult.Failure("HY2 请使用受信任证书或提供 pinSHA256（64 位十六进制）", "")
+        val obfs = q["obfs"].orEmpty().lowercase()
+        val secret = (q["obfs-password"] ?: q["obfsPassword"]).orEmpty()
+        if (obfs !in listOf("", "salamander") || (obfs == "salamander") != secret.isNotEmpty())
+            return UriParseResult.Failure("HY2 仅支持 Salamander 混淆，需同时提供混淆密码", "")
+        return UriParseResult.Success(ParsedNodeUri(
+            name = name.ifBlank { "$host:$port" }, protocol = NodeProtocol.HYSTERIA2,
+            server = host, port = port, credential = password, security = NodeSecurity.TLS,
+            sni = q["sni"] ?: "", hyPorts = range.takeUnless { it == port.toString() },
+            salamander = secret, pin = pin, rawUri = uri
+        ))
     }
 
     // ── 工具 ──
@@ -238,4 +250,28 @@ object NodeUriParser {
             java.net.URLDecoder.decode(s, "UTF-8")
         }.getOrDefault(s)
     }
+}
+
+
+/** Extra secrets stay in the same encrypted credential as the password. */
+object HyOptions {
+    const val PREFIX = "hy2-v1-"
+    fun validPin(pin: String) = pin.isEmpty() || Regex("[a-fA-F0-9]{64}").matches(pin)
+    fun validPorts(value: String): Boolean {
+        if (value.length !in 1..256) return false
+        return value.split(',').all { part ->
+            val first = part.substringBefore('-').toIntOrNull()
+            val last = part.substringAfter('-').toIntOrNull()
+            part.matches(Regex("[0-9]{1,5}(-[0-9]{1,5})?")) && first != null && last != null &&
+                first in 1..65535 && last in first..65535
+        }
+    }
+    fun pack(password: String, obfs: String, pin: String) = listOf(password, obfs, pin).joinToString(":") {
+        java.util.Base64.getEncoder().encodeToString(it.toByteArray())
+    }
+    fun unpack(alias: String, secret: String): List<String> =
+        if (!alias.startsWith(PREFIX)) listOf(secret, "", "")
+        else secret.split(':').also { require(it.size == 3) }.map {
+            String(java.util.Base64.getDecoder().decode(it), Charsets.UTF_8)
+        }
 }

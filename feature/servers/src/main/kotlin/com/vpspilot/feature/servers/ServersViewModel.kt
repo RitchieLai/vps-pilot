@@ -1,5 +1,6 @@
 package com.vpspilot.feature.servers
 
+import com.vpspilot.core.model.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.ServerListItem
@@ -11,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * 服务器列表 ViewModel。
@@ -38,7 +41,10 @@ class ServersViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.observeServers().collect { list ->
-                _servers.value = list
+                if (_servers.value.map { Triple(it.id, it.host, it.port) } != list.map { Triple(it.id, it.host, it.port) }) {
+                    _servers.value = list
+                    refresh()
+                }
             }
         }
     }
@@ -49,15 +55,16 @@ class ServersViewModel @Inject constructor(
      * 凭据走 CredentialStore（Android Keystore 加密），
      * 数据库只存 credential_alias —— **不存明文**。
      */
-    fun saveServer(form: ServerForm) {
+    fun saveServer(form: ServerForm, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            _serverError.value = null
             try {
-                val alias = "server-${form.host}-${form.port}"
+                val alias = "server-${java.util.UUID.randomUUID()}"
                 val secret = if (form.authType == AuthType.PASSWORD) {
                     form.password
                 } else {
                     // 私钥 + 可选口令，用换行连接保存
-                    form.privateKey + (form.passphrase.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: "")
+                    ServerFormValidator.normalizeKey(form.privateKey) + (form.passphrase.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: "")
                 }
                 credentialStore.put(alias, secret)
 
@@ -79,9 +86,10 @@ class ServersViewModel @Inject constructor(
                 }
                 _serverError.value = null
             } catch (e: Exception) {
-                android.util.Log.e("ServersViewModel", "保存服务器失败: ${e.javaClass.simpleName}: ${e.message}", e)
-                _serverError.value = "保存失败：${e.message ?: e.javaClass.simpleName}"
+                android.util.Log.e("ServersViewModel", uiText("保存服务器失败: ${e.javaClass.simpleName}: ${e.message}", "Save failed: ${e.javaClass.simpleName}: ${e.message}"), e)
+                _serverError.value = uiText("保存失败：${e.message ?: e.javaClass.simpleName}", "Save failed: ${e.message ?: e.javaClass.simpleName}")
             }
+            if (_serverError.value == null) onSaved()
         }
     }
 
@@ -89,12 +97,46 @@ class ServersViewModel @Inject constructor(
         _selectedId.value = id
     }
 
+    private var measuring: Job? = null
+    private val slots = kotlinx.coroutines.sync.Semaphore(4)
+
     fun refresh() {
-        viewModelScope.launch {
+        measuring?.cancel()
+        measuring = viewModelScope.launch {
             _isRefreshing.value = true
-            runCatching { repository.refreshAll() }
-            _isRefreshing.value = false
+            try {
+                coroutineScope {
+                    _servers.value.forEach { server ->
+                        launch {
+                            val result = slots.withPermit {
+                                withContext(Dispatchers.IO) { measureSshPort(server.host, server.port) }
+                            }
+                            ensureActive()
+                            _servers.update { rows -> rows.map {
+                                if (it.id != server.id) it else it.copy(
+                                    isOnline = result.first != null,
+                                    sshLatencyMs = result.first, sshTimedOut = result.second)
+                            } }
+                        }
+                    }
+                }
+            } finally {
+                if (isActive) _isRefreshing.value = false
+            }
         }
     }
 }
 
+/** TCP connect time only. No SSH credentials or commands are sent. */
+internal fun measureSshPort(host: String, port: Int): Pair<Int?, Boolean> = try {
+    val address = java.net.InetSocketAddress(host, port)
+    java.net.Socket().use { socket ->
+        val start = System.nanoTime()
+        socket.connect(address, 4000)
+        (maxOf(1, ((System.nanoTime() - start) / 1_000_000).toInt()) to false)
+    }
+} catch (_: java.net.SocketTimeoutException) {
+    null to true
+} catch (_: Exception) {
+    null to false
+}

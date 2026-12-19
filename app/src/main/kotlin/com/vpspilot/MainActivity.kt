@@ -9,7 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.vpspilot.core.design.theme.ThemeMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.vpspilot.feature.settings.SettingsViewModel
 import com.vpspilot.core.design.theme.VpsPilotTheme
 import com.vpspilot.ui.VpsPilotMainScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -26,8 +28,10 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.vpspilot.core.model.AppLanguage.english = resources.configuration.locales[0].language == "en"
+        if (BuildConfig.DEBUG && StartupReport.showPrevious(this)) return
+        enableEdgeToEdge()
 
         setContent {
             VpsPilotApp()
@@ -40,7 +44,9 @@ class MainActivity : AppCompatActivity() {
  */
 @Composable
 private fun VpsPilotApp() {
-    VpsPilotTheme(themeMode = ThemeMode.DARK) {
+    val settings: SettingsViewModel = hiltViewModel()
+    val mode = settings.themeMode.collectAsStateWithLifecycle()
+    VpsPilotTheme(themeMode = mode.value, dynamicColor = false) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
