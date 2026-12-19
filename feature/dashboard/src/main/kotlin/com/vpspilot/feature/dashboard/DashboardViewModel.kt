@@ -1,5 +1,6 @@
 package com.vpspilot.feature.dashboard
 
+import com.vpspilot.core.model.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.CollectResult
@@ -97,14 +98,14 @@ class DashboardViewModel @Inject constructor(
                 pendingKey = null, dataState = it.dataState.takeIf { previous -> previous is UiState.Success && previous.data.currentServerId == server.id } ?: UiState.Loading, isRefreshing = true) }
             try {
                 val secret = withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.get(server.credentialAlias) }
-                if (secret.isNullOrBlank()) return@collectLatest fail("无法读取服务器凭据")
+                if (secret.isNullOrBlank()) return@collectLatest fail(uiText("无法读取服务器凭据", "Cannot load credentials"))
                 val config = try { server.sshConfig(secret) } catch (_: IllegalArgumentException) {
-                    return@collectLatest fail("主机指纹格式错误。请核实服务器 SSH 主机指纹后重新添加配置。")
+                    return@collectLatest fail(uiText("主机指纹格式错误。请核实服务器 SSH 主机指纹后重新添加配置。", "Invalid host fingerprint. Verify it and add the server again."))
                 }
                 when (val connection = ssh.connect(config)) {
                     is ConnectResult.HostKeyConfirmationRequired -> {
                         _state.update { it.copy(isRefreshing = false,
-                            dataState = UiState.Error("首次连接，核对主机指纹后即可开始监控"),
+                            dataState = UiState.Error(uiText("首次连接，核对主机指纹后即可开始监控", "Verify the host key to start monitoring")),
                             pendingKey = DashboardKey(server.id, server.host, server.port, connection.keyType, connection.fingerprint)) }
                         return@collectLatest
                     }
@@ -113,15 +114,15 @@ class DashboardViewModel @Inject constructor(
                         if (error is com.vpspilot.core.model.CollectError.HostKeyMismatch) {
                             val expected = error.expected?.let { com.vpspilot.core.model.HostFingerprint.display(it) }
                             val actual = com.vpspilot.core.model.HostFingerprint.display(error.actual)
-                            return@collectLatest fail("服务器主机指纹不匹配，已阻止登录。请在 VPS 控制台核验。\n预期 $expected\n收到 $actual")
+                            return@collectLatest fail(uiText("服务器主机指纹不匹配，已阻止登录。请在 VPS 控制台核验。\n预期 $expected\n收到 $actual", "Host key mismatch. Login blocked. Verify in the VPS console.\nExpected $expected\nReceived $actual"))
                         }
-                        return@collectLatest fail("SSH 连接失败 · ${error.javaClass.simpleName}")
+                        return@collectLatest fail(uiText("SSH 连接失败 · ${error.javaClass.simpleName}", "SSH failed · ${error.javaClass.simpleName}"))
                     }
                     ConnectResult.Success -> Unit
                 }
                 while (true) {
                     when (val result = collector.collect()) {
-                        is CollectResult.Failure -> return@collectLatest fail("采集失败 · ${result.error.javaClass.simpleName}")
+                        is CollectResult.Failure -> return@collectLatest fail(uiText("采集失败 · ${result.error.javaClass.simpleName}", "Monitoring failed · ${result.error.javaClass.simpleName}"))
                         is CollectResult.Success -> {
                             val data = mapToDashboard(result.snapshot).copy(currentServerId = server.id, serverName = server.name)
                             _state.update { it.copy(dataState = UiState.Success(data), isRefreshing = false) }
@@ -131,7 +132,7 @@ class DashboardViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                fail("请检查服务器配置和认证方式")
+                fail(uiText("请检查服务器配置和认证方式", "Check server and authentication settings"))
             } finally {
                 withContext(NonCancellable) { ssh.disconnect() }
             }
@@ -144,7 +145,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun mapToDashboard(s: com.vpspilot.core.model.SystemSnapshot): DashboardData {
         return DashboardData(
-            serverName = s.system?.hostname ?: "服务器",
+            serverName = s.system?.hostname ?: uiText("服务器", "Server"),
             serverEndpoint = "",
             isOnline = true,
             cpuPercent = s.cpu?.totalPercent ?: 0f,
@@ -155,7 +156,7 @@ class DashboardViewModel @Inject constructor(
                 "${it.usedKb / 1024 / 1024} / ${it.totalKb / 1024 / 1024} GB"
             } ?: "",
             loadText = s.system?.let { "${it.load1} ${it.load5} ${it.load15}" } ?: "",
-            uptimeText = s.system?.uptimeSeconds?.let { "${it / 3600} 小时" } ?: "",
+            uptimeText = s.system?.uptimeSeconds?.let { uiText("${it / 3600} 小时", "${it / 3600} h") } ?: "",
             uploadBps = s.network?.txBytesPerSec ?: 0L,
             downloadBps = s.network?.rxBytesPerSec ?: 0L,
             totalUpload = s.network?.txBytes ?: 0L,

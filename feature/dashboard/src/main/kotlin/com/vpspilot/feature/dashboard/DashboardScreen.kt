@@ -1,5 +1,6 @@
 package com.vpspilot.feature.dashboard
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,8 +75,8 @@ fun DashboardScreen(
         when (val ds = state.dataState) {
             is UiState.Loading -> LoadingState()
             is UiState.Empty -> EmptyState(
-                title = "还没有服务器",
-                description = "前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。"
+                title = uiText("还没有服务器", "No servers"),
+                description = uiText("前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。", "Add a VPS under Servers to start monitoring.")
             )
             is UiState.Error -> {
                 val key = state.pendingKey
@@ -86,10 +87,10 @@ fun DashboardScreen(
                         androidx.compose.foundation.text.selection.SelectionContainer {
                             Text(com.vpspilot.core.model.HostFingerprint.display(key.hex))
                         }
-                        Text("请通过 VPS 控制台独立核对同类型主机指纹。如不一致，请勿信任。",
+                        Text(uiText("请通过 VPS 控制台独立核对同类型主机指纹。如不一致，请勿信任。", "Verify the same key type in your VPS console. Reject mismatches."),
                             modifier = Modifier.padding(vertical = 16.dp))
                         androidx.compose.material3.Button(onClick = { onEvent(DashboardEvent.Trust(key)) }) {
-                            Text("已核对并信任，开始监控")
+                            Text(uiText("已核对并信任，开始监控", "Verified · Trust and monitor"))
                         }
                     }
                 } else if (ds.isNetworkError) {
@@ -146,7 +147,7 @@ private fun DashboardTopBar(
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = state.selectedServer?.name ?: data?.serverName ?: "选择服务器",
+                            text = state.selectedServer?.name ?: data?.serverName ?: uiText("选择服务器", "Select server"),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.SemiBold,
@@ -156,7 +157,7 @@ private fun DashboardTopBar(
                         )
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = "切换服务器",
+                            contentDescription = uiText("切换服务器", "Switch server"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -220,7 +221,7 @@ private fun DashboardTopBar(
             } else {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "刷新",
+                    contentDescription = uiText("刷新", "Refresh"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -268,7 +269,7 @@ private fun DashboardContent(
         // 4. 常用网站延迟
         item {
             SiteLatencyCard(
-                sites = data.siteLatencies,
+                state = state,
                 isTesting = state.isTestingSites,
                 onRetest = { onEvent(DashboardEvent.RetestSites) }
             )

@@ -22,8 +22,8 @@ data class ServerForm(
 }
 
 enum class AuthType(val displayName: String) {
-    PASSWORD("密码认证"),
-    PRIVATE_KEY("SSH Key（私钥）")
+    PASSWORD(uiText("密码认证", "Password")),
+    PRIVATE_KEY(uiText("SSH Key（私钥）", "SSH private key"))
 }
 
 /**
@@ -47,49 +47,49 @@ object ServerFormValidator {
         val errors = mutableMapOf<FormField, String>()
 
         if (form.alias.isBlank()) {
-            errors[FormField.ALIAS] = "名称不能为空"
+            errors[FormField.ALIAS] = uiText("名称不能为空", "Name required")
         } else if (form.alias.length > 64) {
-            errors[FormField.ALIAS] = "名称不能超过 64 字符"
+            errors[FormField.ALIAS] = uiText("名称不能超过 64 字符", "Use up to 64 characters")
         }
 
         if (form.host.isBlank()) {
-            errors[FormField.HOST] = "主机地址不能为空"
+            errors[FormField.HOST] = uiText("主机地址不能为空", "Host required")
         } else if (form.host.contains(' ') || form.host.contains('/')) {
-            errors[FormField.HOST] = "只能是主机名或 IP，不要带空格或路径"
+            errors[FormField.HOST] = uiText("只能是主机名或 IP，不要带空格或路径", "Use a hostname or IP without spaces or paths")
         }
 
         val portNum = form.port.toIntOrNull()
         if (portNum == null || portNum !in 1..65535) {
-            errors[FormField.PORT] = "端口必须是 1-65535 的数字"
+            errors[FormField.PORT] = uiText("端口必须是 1-65535 的数字", "Port must be 1–65535")
         }
 
         if (form.username.isBlank()) {
-            errors[FormField.USERNAME] = "用户名不能为空"
+            errors[FormField.USERNAME] = uiText("用户名不能为空", "Username required")
         }
 
         when (form.authType) {
             AuthType.PASSWORD -> {
                 if (form.password.isEmpty()) {
-                    errors[FormField.PASSWORD] = "密码不能为空"
+                    errors[FormField.PASSWORD] = uiText("密码不能为空", "Password required")
                 }
             }
             AuthType.PRIVATE_KEY -> {
                 if (form.privateKey.isBlank()) {
-                    errors[FormField.PRIVATE_KEY] = "私钥不能为空"
+                    errors[FormField.PRIVATE_KEY] = uiText("私钥不能为空", "Private key required")
                 } else if (!isPemLike(form.privateKey)) {
-                    errors[FormField.PRIVATE_KEY] = "请选择 OpenSSH 或 PEM 私钥，不能使用 .pub 公钥或 PPK 文件"
+                    errors[FormField.PRIVATE_KEY] = uiText("请选择 OpenSSH 或 PEM 私钥，不能使用 .pub 公钥或 PPK 文件", "Select an OpenSSH or PEM private key, not .pub or PPK")
                 }
             }
         }
 
         if (form.hostKeyFingerprint.isNotBlank() &&
             runCatching { com.vpspilot.core.model.HostFingerprint.hex(form.hostKeyFingerprint) }.isFailure) {
-            errors[FormField.FINGERPRINT] = "请填服务器主机密钥的 SHA256 指纹，不能填登录公钥或私钥"
+            errors[FormField.FINGERPRINT] = uiText("请填服务器主机密钥的 SHA256 指纹，不能填登录公钥或私钥", "Use the server host key SHA256 fingerprint, not the login key")
         }
         return errors
     }
 
-    const val PUBLIC_HINT = "这是 SSH 公钥。请从最初生成密钥的设备导入配对私钥，如 id_rsa 或 id_ed25519（不带 .pub）。"
+    val PUBLIC_HINT: String get() = uiText("这是 SSH 公钥。请从最初生成密钥的设备导入配对私钥，如 id_rsa 或 id_ed25519（不带 .pub）。", "This is a public key. Import the matching private key without the .pub extension.")
 
     fun isPublicKey(input: String): Boolean {
         val trimmed = input.removePrefix("\uFEFF").trimStart()

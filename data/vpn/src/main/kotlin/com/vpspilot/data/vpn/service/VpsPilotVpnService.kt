@@ -1,5 +1,6 @@
 package com.vpspilot.data.vpn.service
 
+import com.vpspilot.core.model.uiText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -41,7 +42,7 @@ class VpsPilotVpnService : VpnService() {
         }
         if (task?.isCompleted == false) return START_NOT_STICKY
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification("正在建立 VPN"))
+        startForeground(NOTIFICATION_ID, buildNotification(uiText("正在建立 VPN", "Starting VPN")))
         failure.value = null
         val id = intent.getLongExtra("nodeId", -1)
         activeId.value = id
@@ -61,16 +62,16 @@ class VpsPilotVpnService : VpnService() {
                 tun = descriptor
                 tunFd.value = descriptor.fd
                 if (!engine.start(node, repo.credentialResolver(), mode)) {
-                    failure.value = (engine.state.value as? com.vpspilot.core.model.VpnState.Error)?.message ?: "内核未启动"
+                    failure.value = (engine.state.value as? com.vpspilot.core.model.VpnState.Error)?.message ?: uiText("内核未启动", "Core did not start")
                     return@launch
                 }
-                updateNotification(if (rules) "系统 VPN 已启动 · 规则代理" else "系统 VPN 已启动 · 全局代理")
+                updateNotification(if (rules) uiText("系统 VPN 已启动 · 规则代理", "VPN active · Rules") else uiText("系统 VPN 已启动 · 全局代理", "VPN active · Global"))
                 while (engine.isRunning()) delay(1500)
-                failure.value = "内核已停止"
+                failure.value = uiText("内核已停止", "Core stopped")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failure.value = "VPN 建立失败（${e.javaClass.simpleName}）"
+                failure.value = uiText("VPN 建立失败（${e.javaClass.simpleName}）", "VPN failed (${e.javaClass.simpleName})")
             } finally {
                 withContext(NonCancellable) {
                     runCatching { engine.stop() }
@@ -96,10 +97,10 @@ class VpsPilotVpnService : VpnService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 NOTIFICATION_CHANNEL_ID,
-                "VPN 状态",
+                uiText("VPN 状态", "VPN status"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "显示 VPN 连接状态"
+                description = uiText("显示 VPN 连接状态", "VPN connection status")
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)
@@ -146,7 +147,7 @@ class VpsPilotVpnService : VpnService() {
             .setContentIntent(contentIntent)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "断开",
+                uiText("断开", "Disconnect"),
                 disconnectIntent
             )
             .setOngoing(true)

@@ -1,5 +1,6 @@
 package com.vpspilot.feature.settings
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = "我的",
+                text = uiText("我的", "Settings"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(vertical = Spacing.lg)
@@ -87,7 +88,7 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("外观")
+                    SectionTitle(uiText("外观", "Appearance"))
                     ThemeOptions(selected = themeMode, onSelect = onThemeChange)
                 }
             }
@@ -97,18 +98,18 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("安全")
+                    SectionTitle(uiText("安全", "Security"))
                     SettingSwitchRow(
                         icon = Icons.Outlined.Fingerprint,
-                        title = "生物识别保护",
-                        subtitle = "查看凭据、导出配置时需验证身份",
+                        title = uiText("生物识别保护", "Biometric protection"),
+                        subtitle = uiText("查看凭据、导出配置时需验证身份", "Verify identity before viewing credentials or exporting settings"),
                         checked = biometricEnabled,
                         onCheckedChange = onBiometricToggle
                     )
                     SettingNavRow(
                         icon = Icons.Outlined.Security,
-                        title = "安全中心",
-                        subtitle = "Host Key 指纹、凭据管理",
+                        title = uiText("安全中心", "Security center"),
+                        subtitle = uiText("Host Key 指纹、凭据管理", "Host keys and credentials"),
                         onClick = onOpenSecurity
                     )
                 }
@@ -119,11 +120,11 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("通知")
+                    SectionTitle(uiText("通知", "Notifications"))
                     SettingSwitchRow(
                         icon = Icons.Outlined.NotificationsActive,
-                        title = "告警通知",
-                        subtitle = "服务器离线、资源过高、延迟劣化时提醒",
+                        title = uiText("告警通知", "Alerts"),
+                        subtitle = uiText("服务器离线、资源过高、延迟劣化时提醒", "Notify on outages, resource spikes and high latency"),
                         checked = notificationsEnabled,
                         onCheckedChange = onNotificationsToggle
                     )
@@ -135,19 +136,19 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("告警阈值")
+                    SectionTitle(uiText("告警阈值", "Alert thresholds"))
                     ThresholdSlider(
-                        label = "CPU 使用率",
+                        label = uiText("CPU 使用率", "CPU usage"),
                         value = cpuThreshold,
                         onValueChange = onCpuThresholdChange
                     )
                     ThresholdSlider(
-                        label = "内存使用率",
+                        label = uiText("内存使用率", "Memory usage"),
                         value = memThreshold,
                         onValueChange = onMemThresholdChange
                     )
                     ThresholdSlider(
-                        label = "磁盘使用率",
+                        label = uiText("磁盘使用率", "Disk usage"),
                         value = diskThreshold,
                         onValueChange = onDiskThresholdChange
                     )
@@ -159,19 +160,19 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("数据")
+                    SectionTitle(uiText("数据", "Data"))
                     ThresholdSlider(
-                        label = "历史数据保留（天）",
+                        label = uiText("历史数据保留（天）", "History retention (days)"),
                         value = retentionDays,
                         minValue = 7,
                         maxValue = 365,
-                        unit = "天",
+                        unit = uiText("天", " days"),
                         onValueChange = onRetentionDaysChange
                     )
                     SettingSwitchRow(
                         icon = Icons.Outlined.Security,
-                        title = "隐私模式",
-                        subtitle = "隐藏 IP 与节点地址的末段显示",
+                        title = uiText("隐私模式", "Privacy mode"),
+                        subtitle = uiText("隐藏 IP 与节点地址的末段显示", "Mask the last part of IP and node addresses"),
                         checked = privacyMode,
                         onCheckedChange = onPrivacyModeChange
                     )
@@ -183,17 +184,17 @@ fun SettingsScreen(
         item {
             VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
                 Column {
-                    SectionTitle("通用")
+                    SectionTitle(uiText("通用", "General"))
                     SettingNavRow(
                         icon = Icons.Outlined.Language,
-                        title = "语言",
+                        title = uiText("语言", "Language"),
                         subtitle = "简体中文 / English",
                         onClick = onOpenLanguage
                     )
                     SettingNavRow(
                         icon = Icons.Outlined.Info,
-                        title = "关于 VPS Pilot",
-                        subtitle = "版本信息与开源许可",
+                        title = uiText("关于 VPS Pilot", "About VPS Pilot"),
+                        subtitle = uiText("版本信息与开源许可", "Version and open-source licenses"),
                         onClick = onOpenAbout
                     )
                 }
@@ -221,9 +222,9 @@ private fun ThemeOptions(
     onSelect: (ThemeMode) -> Unit
 ) {
     val options = listOf(
-        ThemeMode.SYSTEM to "跟随系统",
-        ThemeMode.LIGHT to "浅色",
-        ThemeMode.DARK to "深色"
+        ThemeMode.SYSTEM to uiText("跟随系统", "System"),
+        ThemeMode.LIGHT to uiText("浅色", "Light"),
+        ThemeMode.DARK to uiText("深色", "Dark")
     )
     options.forEach { (mode, label) ->
         Row(

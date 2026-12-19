@@ -1,5 +1,6 @@
 package com.vpspilot.feature.terminal
 
+import com.vpspilot.core.model.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.ServerRepository
@@ -57,7 +58,7 @@ class TerminalViewModel @Inject constructor(
 
     fun confirmKey(accept: Boolean) {
         val key = _state.value.pendingKey ?: return
-        _state.update { it.copy(pendingKey = null, errorMessage = if (accept) null else "已取消信任") }
+        _state.update { it.copy(pendingKey = null, errorMessage = if (accept) null else uiText("已取消信任", "Trust cancelled")) }
         if (!accept) return
         synchronized(pins) {
             if (pins.get(key.host, key.port) == null) pins.put(key.host, key.port, key.fp)
@@ -70,7 +71,7 @@ class TerminalViewModel @Inject constructor(
         lastId = serverId
         viewModelScope.launch {
             _state.update {
-                it.copy(connecting = true, errorMessage = null, connectionStatus = "正在连接…")
+                it.copy(connecting = true, errorMessage = null, connectionStatus = uiText("正在连接…", "Connecting…"))
             }
 
             try {
@@ -78,7 +79,7 @@ class TerminalViewModel @Inject constructor(
                     .firstOrNull { it.id == serverId }
                     ?: run {
                         _state.update {
-                            it.copy(connecting = false, errorMessage = "找不到服务器")
+                            it.copy(connecting = false, errorMessage = uiText("找不到服务器", "Server not found"))
                         }
                         return@launch
                     }
@@ -86,31 +87,31 @@ class TerminalViewModel @Inject constructor(
                 val secret = credentialStore.get(server.credentialAlias)
                 if (secret.isNullOrBlank()) {
                     _state.update {
-                        it.copy(connecting = false, errorMessage = "无法取得凭据")
+                        it.copy(connecting = false, errorMessage = uiText("无法取得凭据", "Cannot load credentials"))
                     }
                     return@launch
                 }
 
                 val config = try { server.sshConfig(secret) } catch (_: IllegalArgumentException) {
-                    _state.update { it.copy(connecting = false, connectionStatus = "配置错误",
-                        errorMessage = "服务器主机指纹格式错误。请使用 VPS 控制台核实的 SHA256 指纹重新添加。") }
+                    _state.update { it.copy(connecting = false, connectionStatus = uiText("配置错误", "Invalid configuration"),
+                        errorMessage = uiText("服务器主机指纹格式错误。请使用 VPS 控制台核实的 SHA256 指纹重新添加。", "Invalid host key. Verify the SHA256 fingerprint in your VPS console.")) }
                     return@launch
                 }
                 val result = ssh.connect(config)
                 if (result is ConnectResult.HostKeyConfirmationRequired) {
-                    _state.update { it.copy(connecting = false, connectionStatus = "等待确认",
+                    _state.update { it.copy(connecting = false, connectionStatus = uiText("等待确认", "Awaiting confirmation"),
                         pendingKey = PendingKey(server.host, server.port, result.keyType, result.fingerprint)) }
                     return@launch
                 }
                 if (result !is ConnectResult.Success) {
                     _state.update {
                         val mismatch = (result as? ConnectResult.Failure)?.error as? com.vpspilot.core.model.CollectError.HostKeyMismatch
-                        val description = if (mismatch == null) "连接失败：$result" else {
+                        val description = if (mismatch == null) uiText("连接失败：$result", "Connection failed: $result") else {
                             val expected = mismatch.expected?.let { pin -> com.vpspilot.core.model.HostFingerprint.display(pin) }
                             val actual = com.vpspilot.core.model.HostFingerprint.display(mismatch.actual)
-                            "服务器身份不符，已阻止登录。请在 VPS 控制台核验主机密钥。\n预期 $expected\n收到 $actual"
+                            uiText("服务器身份不符，已阻止登录。请在 VPS 控制台核验主机密钥。\n预期 $expected\n收到 $actual", "Host key mismatch. Login blocked. Verify in your VPS console.\nExpected $expected\nReceived $actual")
                         }
-                        it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = description)
+                        it.copy(connecting = false, connectionStatus = uiText("连接失败", "Connection failed"), errorMessage = description)
                     }
                     return@launch
                 }
@@ -123,7 +124,7 @@ class TerminalViewModel @Inject constructor(
                 shell = session
 
                 _state.update {
-                    it.copy(connecting = false, connected = true, connectionStatus = "已连接")
+                    it.copy(connecting = false, connected = true, connectionStatus = uiText("已连接", "Connected"))
                 }
 
                 // 开始读输出
@@ -138,14 +139,14 @@ class TerminalViewModel @Inject constructor(
                     if (shell === session) {
                         shell = null
                         ssh.disconnect()
-                        _state.update { it.copy(connected = false, connectionStatus = "会话已结束") }
+                        _state.update { it.copy(connected = false, connectionStatus = uiText("会话已结束", "Session ended")) }
                     }
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ssh.disconnect()
                 _state.update {
-                    it.copy(connecting = false, connectionStatus = "连接失败", errorMessage = "SSH 连接异常（${e.javaClass.simpleName}），请检查私钥格式与口令")
+                    it.copy(connecting = false, connectionStatus = uiText("连接失败", "Connection failed"), errorMessage = uiText("SSH 连接异常（${e.javaClass.simpleName}），请检查私钥格式与口令", "SSH error (${e.javaClass.simpleName}). Check private key and passphrase."))
                 }
             }
         }
@@ -197,7 +198,7 @@ class TerminalViewModel @Inject constructor(
             shell = null
             runCatching { ssh.disconnect() }
             _state.update {
-                it.copy(connected = false, connectionStatus = "未连接")
+                it.copy(connected = false, connectionStatus = uiText("未连接", "Disconnected"))
             }
         }
     }

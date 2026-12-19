@@ -1,5 +1,6 @@
 package com.vpspilot.feature.nettest
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -69,7 +70,7 @@ fun NetTestScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "网络测速",
+                text = uiText("网络测速", "Network test"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -83,7 +84,7 @@ fun NetTestScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("取消")
+                    Text(uiText("取消", "Cancel"))
                 } else {
                     Icon(
                         imageVector = Icons.Outlined.PlayArrow,
@@ -91,14 +92,14 @@ fun NetTestScreen(
                         modifier = Modifier.width(18.dp).height(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("开始测试")
+                    Text(uiText("开始测试", "Start test"))
                 }
             }
         }
 
         Text(message, modifier = Modifier.padding(horizontal = Spacing.xl))
         Text(
-            "仅 VLESS · 每项最多两次，取成功请求最短耗时。测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。",
+            uiText("仅 VLESS · 每项最多两次，取成功请求最短耗时。测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。", "VLESS only. Best of up to two requests via a separate node connection. YouTube tests robots.txt only, not video playback or the system VPN."),
             modifier = Modifier.padding(horizontal = Spacing.xl, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall
         )
@@ -108,9 +109,9 @@ fun NetTestScreen(
                 context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                     android.net.Uri.parse("https://www.youtube.com/")))
             } catch (_: android.content.ActivityNotFoundException) {
-                android.widget.Toast.makeText(context, "未找到可打开链接的应用", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, uiText("未找到可打开链接的应用", "No app can open this link"), android.widget.Toast.LENGTH_SHORT).show()
             }
-        }) { Text("用外部应用验证 YouTube（当前系统网络）") }
+        }) { Text(uiText("用外部应用验证 YouTube（当前系统网络）", "Open YouTube on current network")) }
         MatrixTab(matrixNodes, matrixSites, matrixData)
     }
 }
@@ -130,8 +131,8 @@ private fun MatrixTab(
 ) {
     if (nodes.isEmpty() || sites.isEmpty()) {
         EmptyState(
-            title = "矩阵对比",
-            description = "添加节点与测速站点后，可在此对比不同节点访问各网站的延迟。"
+            title = uiText("矩阵对比", "Comparison"),
+            description = uiText("添加节点与测速站点后，可在此对比不同节点访问各网站的延迟。", "Add nodes and sites to compare latency.")
         )
         return
     }
@@ -154,7 +155,7 @@ private fun MatrixTab(
                 .padding(vertical = 8.dp)
         ) {
             Text(
-                text = "节点 / 站点",
+                text = uiText("节点 / 站点", "Node / Site"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(nameWidth).padding(start = 8.dp)
@@ -201,7 +202,7 @@ private fun MatrixTab(
                             if (!data[nodeName].orEmpty().containsKey(site)) {
                                 Text("—", Modifier.width(cellWidth), textAlign = TextAlign.Center)
                             } else if (value == null) {
-                                Text("失败", Modifier.width(cellWidth), color = StatusBad, textAlign = TextAlign.Center)
+                                Text(uiText("失败", "Failed"), Modifier.width(cellWidth), color = StatusBad, textAlign = TextAlign.Center)
                             } else LatencyCell(
                                 latency = value,
                                 compact = true,
@@ -222,7 +223,7 @@ private fun MatrixTab(
             LegendItem(color = latencyColor(80), label = "< 200ms")
             LegendItem(color = latencyColor(350), label = "200-500ms")
             LegendItem(color = latencyColor(700), label = "> 500ms")
-            LegendItem(color = StatusNeutral, label = "未测")
+            LegendItem(color = StatusNeutral, label = uiText("未测", "Untested"))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.vpspilot.feature.settings
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,7 @@ fun LanguageScreen(
     onBack: () -> Unit = {}
 ) {
     val options = listOf(
-        "SYSTEM" to "跟随系统",
+        "SYSTEM" to uiText("跟随系统", "System default"),
         "zh-CN" to "简体中文",
         "en" to "English"
     )
@@ -45,11 +46,11 @@ fun LanguageScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "语言",
+                text = uiText("语言", "Language"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text(uiText("返回", "Back")) }
         }
 
         LazyColumn(

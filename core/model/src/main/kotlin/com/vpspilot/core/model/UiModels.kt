@@ -130,6 +130,7 @@ data class ServerListItem(
     val endpoint: String,
     val isOnline: Boolean?,
     val sshLatencyMs: Int? = null,
+    val sshTimedOut: Boolean = false,
     val cpuPercent: Float = 0f,
     val groupName: String? = null,
     /** 供 SSH 连接使用（不从 endpoint 反解析，避免 IPv6 歧义） */
@@ -156,3 +157,10 @@ data class NodeListItem(
     val isSelected: Boolean = false,
     val isOnline: Boolean? = null
 )
+
+/** Set from the Activity configuration after AppCompat applies per-app locales. */
+object AppLanguage {
+    @Volatile var english = false
+}
+
+fun uiText(zh: String, en: String): String = if (AppLanguage.english) en else zh

@@ -1,5 +1,6 @@
 package com.vpspilot.data.vpn
 
+import com.vpspilot.core.model.uiText
 import android.util.Log
 import com.vpspilot.core.model.NodeLatencyResult
 import com.vpspilot.core.model.NodeCredentialResolver
@@ -75,14 +76,14 @@ class XrayVpnEngine(
             _state.value = VpnState.Preparing
 
             if (node.requiresSingBox) {
-                _state.value = VpnState.Error("当前内核不支持 HY2", VpnError.CORE_START_FAILED)
+                _state.value = VpnState.Error(uiText("当前内核不支持 HY2", "HY2 unsupported"), VpnError.CORE_START_FAILED)
                 return@withContext false
             }
             // 1. 解析凭据（从 Keystore）
             val credential = credentials.resolve(node)
             if (credential.isNullOrBlank()) {
                 _state.value = VpnState.Error(
-                    "无法取得节点凭据", VpnError.AUTH_FAILED
+                    uiText("无法取得节点凭据", "Cannot load node credentials"), VpnError.AUTH_FAILED
                 )
                 return@withContext false
             }
@@ -128,14 +129,14 @@ class XrayVpnEngine(
                 true
             } else {
                 _state.value = VpnState.Error(
-                    "内核启动后未进入运行状态", VpnError.CORE_START_FAILED
+                    uiText("内核启动后未进入运行状态", "Core did not start"), VpnError.CORE_START_FAILED
                 )
                 false
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             _state.value = VpnState.Error(
-                "内核启动失败，请核对节点配置", VpnError.CORE_START_FAILED
+                uiText("内核启动失败，请核对节点配置", "Check the node configuration"), VpnError.CORE_START_FAILED
             )
             false
         }
@@ -155,7 +156,16 @@ class XrayVpnEngine(
      * 使用 `Libv2ray.measureOutboundDelay(configContent, url)` —— 内核原生能力，
      * **不改变当前 VPN 状态**（需求要求）。
      */
+    private val probeLock = kotlinx.coroutines.sync.Mutex()
+
     override suspend fun testNodeLatency(
+        node: ProxyNode, credentials: NodeCredentialResolver, url: String
+    ): NodeLatencyResult? {
+        probeLock.lock()
+        try { return measureNode(node, credentials, url) } finally { probeLock.unlock() }
+    }
+
+    private suspend fun measureNode(
         node: ProxyNode,
         credentials: NodeCredentialResolver,
         url: String
@@ -164,7 +174,7 @@ class XrayVpnEngine(
             nodeId = node.id,
             latencyMs = null,
             success = false,
-            errorMessage = "无法取得凭据"
+            errorMessage = uiText("无法取得凭据", "Cannot load credentials")
         )
 
         try {
@@ -187,7 +197,7 @@ class XrayVpnEngine(
                     nodeId = node.id,
                     latencyMs = null,
                     success = false,
-                    errorMessage = "握手失败或超时"
+                    errorMessage = uiText("握手失败或超时", "Handshake failed or timed out")
                 )
             }
         } catch (e: Exception) {
@@ -197,11 +207,11 @@ class XrayVpnEngine(
                 latencyMs = null,
                 success = false,
                 errorMessage = when {
-                    node.requiresSingBox -> "暂不支持 HY2"
-                    e.message.orEmpty().contains("timeout", true) || e.message.orEmpty().contains("deadline", true) -> "请求超时"
-                    e.message.orEmpty().contains("invalid status", true) -> "网站响应状态异常"
-                    e.message.orEmpty().contains("config", true) || e is IllegalArgumentException -> "节点配置不兼容"
-                    else -> "连接或握手失败，请核对传输方式与 Reality 参数"
+                    node.requiresSingBox -> uiText("暂不支持 HY2", "HY2 unsupported")
+                    e.message.orEmpty().contains("timeout", true) || e.message.orEmpty().contains("deadline", true) -> uiText("请求超时", "Request timed out")
+                    e.message.orEmpty().contains("invalid status", true) -> uiText("网站响应状态异常", "Unexpected site response")
+                    e.message.orEmpty().contains("config", true) || e is IllegalArgumentException -> uiText("节点配置不兼容", "Incompatible configuration")
+                    else -> uiText("连接或握手失败，请核对传输方式与 Reality 参数", "Check transport and REALITY settings")
                 }
             )
         }

@@ -1,5 +1,6 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,11 +53,11 @@ fun NodeFormScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (form.isEditing) "编辑节点" else "添加节点",
+                text = if (form.isEditing) uiText("编辑节点", "Edit node") else uiText("添加节点", "Add node"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = onCancel) { Text("取消") }
+            TextButton(onClick = onCancel) { Text(uiText("取消", "Cancel")) }
         }
 
         Column(
@@ -67,14 +68,14 @@ fun NodeFormScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FormTextField(
-                label = "节点名称",
+                label = uiText("节点名称", "Node name"),
                 value = form.name,
                 onValueChange = { form = form.copy(name = it) },
-                placeholder = "如：香港-HY2",
+                placeholder = uiText("如：香港-HY2", "e.g. Tokyo-HY2"),
                 error = if (showErrors) errors["name"] else null
             )
 
-            FormSectionTitle("协议")
+            FormSectionTitle(uiText("协议", "Protocol"))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -89,14 +90,14 @@ fun NodeFormScreen(
             }
 
             FormTextField(
-                label = "服务器地址",
+                label = uiText("服务器地址", "Server address"),
                 value = form.server,
                 onValueChange = { form = form.copy(server = it) },
                 error = if (showErrors) errors["server"] else null
             )
 
             FormTextField(
-                label = "端口",
+                label = uiText("端口", "Port"),
                 value = form.port,
                 onValueChange = { form = form.copy(port = it) },
                 keyboardType = KeyboardType.Number,
@@ -104,17 +105,17 @@ fun NodeFormScreen(
             )
 
             FormTextField(
-                label = if (form.protocol == NodeProtocolUi.VLESS) "UUID" else "密码",
+                label = if (form.protocol == NodeProtocolUi.VLESS) "UUID" else uiText("密码", "Password"),
                 value = form.credential,
                 onValueChange = { form = form.copy(credential = it) },
                 isPassword = true,
                 error = if (showErrors) errors["credential"] else null,
-                helper = "校验通过后加密存入 Keystore"
+                helper = uiText("校验通过后加密存入 Keystore", "Encrypted after validation")
             )
 
             // ── VLESS 专属 ──
             if (form.protocol == NodeProtocolUi.VLESS) {
-                FormSectionTitle("传输层安全")
+                FormSectionTitle(uiText("传输层安全", "Transport security"))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -140,7 +141,7 @@ fun NodeFormScreen(
 
                 if (form.security == NodeSecurityUi.REALITY) {
                     FormTextField(
-                        label = "REALITY 公钥",
+                        label = uiText("REALITY 公钥", "REALITY public key"),
                         value = form.realityPublicKey,
                         onValueChange = { form = form.copy(realityPublicKey = it) },
                         error = if (showErrors) errors["realityPublicKey"] else null
@@ -152,14 +153,14 @@ fun NodeFormScreen(
                         error = if (showErrors) errors["realityShortId"] else null
                     )
                     FormTextField(
-                        label = "指纹（fingerprint）",
+                        label = uiText("指纹（fingerprint）", "Fingerprint"),
                         value = form.realityFingerprint,
                         onValueChange = { form = form.copy(realityFingerprint = it) },
-                        helper = "默认 chrome"
+                        helper = uiText("默认 chrome", "Default chrome")
                     )
                 }
 
-                FormSectionTitle("传输方式")
+                FormSectionTitle(uiText("传输方式", "Transport"))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -175,12 +176,12 @@ fun NodeFormScreen(
 
                 if (form.transport == NodeTransportUi.WS) {
                     FormTextField(
-                        label = "WS 路径",
+                        label = uiText("WS 路径", "WS path"),
                         value = form.wsPath,
                         onValueChange = { form = form.copy(wsPath = it) }
                     )
                     FormTextField(
-                        label = "WS Host（可选）",
+                        label = uiText("WS Host（可选）", "WS host (optional)"),
                         value = form.wsHost,
                         onValueChange = { form = form.copy(wsHost = it) }
                     )
@@ -194,13 +195,13 @@ fun NodeFormScreen(
             modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(uiText("取消", "Cancel")) }
             Button(
                 onClick = {
                     if (errors.isNotEmpty()) showErrors = true else onSave(form)
                 },
                 modifier = Modifier.weight(1f)
-            ) { Text(if (form.isEditing) "保存" else "添加") }
+            ) { Text(if (form.isEditing) uiText("保存", "Save") else uiText("添加", "Add")) }
         }
     }
 }

@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.vpspilot.core.model.AppLanguage.english = resources.configuration.locales[0].language == "en"
         if (BuildConfig.DEBUG && StartupReport.showPrevious(this)) return
         enableEdgeToEdge()
 

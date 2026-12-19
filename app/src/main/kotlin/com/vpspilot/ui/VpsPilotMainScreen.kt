@@ -1,5 +1,6 @@
 package com.vpspilot.ui
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -116,10 +117,20 @@ fun VpsPilotMainScreen(
                 androidx.compose.runtime.LaunchedEffect(entry) {
                     entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { vm.monitor() }
                 }
-                DashboardScreen(state = state, onEvent = { event ->
+                val probeVm: ProbeViewModel = hiltViewModel()
+                val probe by probeVm.state.collectAsStateWithLifecycle()
+                val retest = {
+                    val active = com.vpspilot.data.vpn.service.VpsPilotVpnService.activeId.value
+                    probeVm.dashboard(active ?: context.getSharedPreferences("vpn_selection", 0).getLong("id", -1))
+                }
+                androidx.compose.runtime.LaunchedEffect(entry) { retest() }
+                DashboardScreen(state = state.copy(isTestingSites = probe.running,
+                    probeLabel = probe.message, results = probe.rows.values.firstOrNull().orEmpty(),
+                    targets = probeVm.sites.keys.toList()), onEvent = { event ->
                     when (event) {
                         DashboardEvent.ToggleVpnConnection -> navController.navigate(TopLevelDestination.VPN.route)
-                        DashboardEvent.RetestSites, DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
+                        DashboardEvent.RetestSites -> retest()
+                        DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
                         DashboardEvent.OpenTerminal -> {
                             val data = (state.dataState as? com.vpspilot.core.model.UiState.Success)?.data
                             navController.navigate((state.selectedServer?.id ?: data?.currentServerId)?.let { "terminal/$it" } ?: TopLevelDestination.SERVERS.route)
@@ -180,7 +191,7 @@ fun VpsPilotMainScreen(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
                 ) { granted ->
                     if (!granted) android.widget.Toast.makeText(context,
-                        "通知未获授权，可在系统应用设置中开启 VPN 通知", android.widget.Toast.LENGTH_LONG).show()
+                        uiText("通知未获授权，可在系统应用设置中开启 VPN 通知", "Enable VPN notifications in system settings."), android.widget.Toast.LENGTH_LONG).show()
                     if (activeId == null) startOrStop()
                 }
                 VpnScreen(
@@ -263,6 +274,8 @@ fun VpsPilotMainScreen(
             // 关于
             composable("about") {
                 AboutScreen(
+                    versionName = com.vpspilot.BuildConfig.VERSION_NAME,
+                    versionCode = com.vpspilot.BuildConfig.VERSION_CODE,
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -272,7 +285,7 @@ fun VpsPilotMainScreen(
                 val saveError by vm.serverError.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(saveError) {
                     if (saveError != null) android.widget.Toast.makeText(context,
-                        "保存未完全成功，请核对输入并检查已保存的条目", android.widget.Toast.LENGTH_LONG).show()
+                        uiText("保存未完全成功，请核对输入并检查已保存的条目", "Some entries failed to save. Check the saved entries."), android.widget.Toast.LENGTH_LONG).show()
                 }
                 ServerFormScreen(
                     onCancel = { navController.popBackStack() },
@@ -355,10 +368,10 @@ fun VpsPilotMainScreen(
                 state.pendingKey?.let { key ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { vm.confirmKey(false) },
-                        title = { Text("首次连接 · 核对主机指纹") },
-                        text = { Text("${key.host}:${key.port} · ${key.type}\n主机指纹\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\n请通过服务器控制台独立核对后再信任。") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(true) }) { Text("已核对并信任") } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(false) }) { Text("取消") } }
+                        title = { Text(uiText("首次连接 · 核对主机指纹", "Verify host key")) },
+                        text = { Text(uiText("${key.host}:${key.port} · ${key.type}\n主机指纹\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\n请通过服务器控制台独立核对后再信任。", "${key.host}:${key.port} · ${key.type}\nFingerprint\n${com.vpspilot.core.model.HostFingerprint.display(key.fp)}\nVerify independently in the VPS console before trusting.")) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(true) }) { Text(uiText("已核对并信任", "Verified · Trust")) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmKey(false) }) { Text(uiText("取消", "Cancel")) } }
                     )
                 }
             }

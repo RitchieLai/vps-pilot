@@ -1,5 +1,6 @@
 package com.vpspilot.feature.dashboard
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,10 +80,10 @@ fun VpnConnectionCard(
         else -> StatusNeutral
     }
     val statusText = when (vpnState) {
-        is VpnUiState.Connected -> "已连接"
-        is VpnUiState.Connecting -> "连接中…"
-        is VpnUiState.Failed -> "连接失败"
-        VpnUiState.Disconnected -> "未连接"
+        is VpnUiState.Connected -> uiText("已连接", "Connected")
+        is VpnUiState.Connecting -> uiText("连接中…", "Connecting…")
+        is VpnUiState.Failed -> uiText("连接失败", "Connection failed")
+        VpnUiState.Disconnected -> uiText("未连接", "Disconnected")
     }
 
     VpsCard(modifier = modifier) {
@@ -123,7 +124,7 @@ fun VpnConnectionCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
-                            contentDescription = if (connected) "断开" else "连接",
+                            contentDescription = if (connected) uiText("断开", "Disconnect") else uiText("连接", "Connect"),
                             tint = if (connected) StatusBad else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(26.dp)
                         )
@@ -151,13 +152,13 @@ fun VpnConnectionCard(
                 Spacer(Modifier.height(Spacing.lg))
 
                 KeyValueRow(
-                    label = "出口 IP",
+                    label = uiText("出口 IP", "Exit IP"),
                     value = vpnState.exitIp ?: "—",
                     mono = true
                 )
                 Spacer(Modifier.height(6.dp))
                 KeyValueRow(
-                    label = "连接时长",
+                    label = uiText("连接时长", "Duration"),
                     value = formatDuration(System.currentTimeMillis() - vpnState.connectedSince),
                     mono = true
                 )
@@ -169,13 +170,13 @@ fun VpnConnectionCard(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     SpeedPill(
-                        label = "↑ 上传",
+                        label = uiText("↑ 上传", "↑ Upload"),
                         value = formatBytesPerSec(vpnState.uploadBps),
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.weight(1f)
                     )
                     SpeedPill(
-                        label = "↓ 下载",
+                        label = uiText("↓ 下载", "↓ Download"),
                         value = formatBytesPerSec(vpnState.downloadBps),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
@@ -190,7 +191,7 @@ fun VpnConnectionCard(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "正在连接 ${vpnState.nodeName}",
+                        text = uiText("正在连接 ${vpnState.nodeName}", "Connecting to ${vpnState.nodeName}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -205,7 +206,7 @@ fun VpnConnectionCard(
             } else {
                 Spacer(Modifier.height(Spacing.md))
                 Text(
-                    text = "点击电源按钮连接代理",
+                    text = uiText("点击电源按钮连接代理", "Tap power to connect"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -258,9 +259,9 @@ fun ResourceRingCard(
     VpsCard(modifier = modifier) {
         Column {
             CardHeader(
-                title = "系统资源",
+                title = uiText("系统资源", "System resources"),
                 subtitle = if (data.loadText.isNotEmpty()) {
-                    "负载 ${data.loadText} · 已运行 ${data.uptimeText}"
+                    uiText("负载 ${data.loadText} · 已运行 ${data.uptimeText}", "Load ${data.loadText} · Uptime ${data.uptimeText}")
                 } else null
             )
             Spacer(Modifier.height(Spacing.lg))
@@ -275,12 +276,12 @@ fun ResourceRingCard(
                 )
                 RingMetric(
                     percent = data.memPercent,
-                    label = "内存",
+                    label = uiText("内存", "Memory"),
                     detail = data.memDetail.ifEmpty { "${data.memPercent.toInt()}%" }
                 )
                 RingMetric(
                     percent = data.diskPercent,
-                    label = "磁盘",
+                    label = uiText("磁盘", "Disk"),
                     detail = data.diskDetail.ifEmpty { "${data.diskPercent.toInt()}%" }
                 )
             }
@@ -299,11 +300,11 @@ fun NetworkChartCard(
     VpsCard(modifier = modifier) {
         Column {
             CardHeader(
-                title = "实时网络",
+                title = uiText("实时网络", "Network"),
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LegendDot(color = MaterialTheme.colorScheme.primary, label = "下载")
-                        LegendDot(color = MaterialTheme.colorScheme.tertiary, label = "上传")
+                        LegendDot(color = MaterialTheme.colorScheme.primary, label = uiText("下载", "Download"))
+                        LegendDot(color = MaterialTheme.colorScheme.tertiary, label = uiText("上传", "Upload"))
                     }
                 }
             )
@@ -345,12 +346,12 @@ fun NetworkChartCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "累计 ↓ ${formatBytes(data.totalDownload)}",
+                    text = uiText("累计 ↓ ${formatBytes(data.totalDownload)}", "Total ↓ ${formatBytes(data.totalDownload)}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "累计 ↑ ${formatBytes(data.totalUpload)}",
+                    text = uiText("累计 ↑ ${formatBytes(data.totalUpload)}", "Total ↑ ${formatBytes(data.totalUpload)}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,7 +383,7 @@ private fun LegendDot(color: Color, label: String) {
  */
 @Composable
 fun SiteLatencyCard(
-    sites: List<SiteLatency>,
+    state: DashboardUiState,
     isTesting: Boolean,
     onRetest: () -> Unit,
     modifier: Modifier = Modifier
@@ -390,7 +391,7 @@ fun SiteLatencyCard(
     VpsCard(modifier = modifier) {
         Column {
             CardHeader(
-                title = "常用网站延迟",
+                title = uiText("常用网站延迟", "Website latency"),
                 trailing = {
                     TextButton(
                         onClick = onRetest,
@@ -402,26 +403,39 @@ fun SiteLatencyCard(
                                 strokeWidth = 2.dp
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("测试中…", style = MaterialTheme.typography.labelSmall)
+                            Text(uiText("测试中…", "Testing…"), style = MaterialTheme.typography.labelSmall)
                         } else {
-                            Text("重新测试", style = MaterialTheme.typography.labelSmall)
+                            Text(uiText("重新测试", "Retest"), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
             )
 
-            if (sites.isEmpty()) {
-                Text(
-                    text = "暂无测试数据",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
-                )
-            } else {
-                Spacer(Modifier.height(Spacing.sm))
-                sites.forEach { site ->
-                    LatencyRow(name = site.name, latency = site.latencyMs)
+            Text(state.probeLabel, style = MaterialTheme.typography.bodySmall)
+            val scale = maxOf(500, state.results.values.filterNotNull().maxOrNull() ?: 0)
+            if (state.results.isNotEmpty() || isTesting) state.targets.forEach { name ->
+                val ms = state.results[name]
+                val label = when {
+                    ms != null -> "$ms ms"
+                    name in state.results -> uiText("失败", "Failed")
+                    isTesting -> "…"
+                    else -> uiText("未测", "Untested")
                 }
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium)
+                    Text(label, style = MaterialTheme.typography.labelMedium)
+                }
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { if (ms == null) 0f else (ms.toFloat() / scale).coerceIn(0.01f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = when {
+                        ms == null -> MaterialTheme.colorScheme.outline
+                        ms < 200 -> Color(0xFF25B87D)
+                        ms <= 500 -> Color(0xFFE1A126)
+                        else -> StatusBad
+                    }
+                )
             }
         }
     }
@@ -444,25 +458,25 @@ fun QuickActionsRow(
     ) {
         QuickActionButton(
             icon = Icons.Outlined.Terminal,
-            label = "SSH 终端",
+            label = uiText("SSH 终端", "SSH"),
             onClick = onTerminal,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.FolderOpen,
-            label = "文件管理",
+            label = uiText("文件管理", "Files"),
             onClick = onFiles,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.NetworkCheck,
-            label = "网络诊断",
+            label = uiText("网络诊断", "Diagnostics"),
             onClick = onDiagnostics,
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             icon = Icons.Outlined.Article,
-            label = "查看日志",
+            label = uiText("查看日志", "Logs"),
             onClick = onLogs,
             modifier = Modifier.weight(1f)
         )

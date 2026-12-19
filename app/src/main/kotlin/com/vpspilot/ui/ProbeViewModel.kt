@@ -1,5 +1,6 @@
 package com.vpspilot.ui
 
+import com.vpspilot.core.model.uiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vpspilot.core.model.NodeProtocol
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 
 data class ProbeState(
     val rows: Map<String, Map<String, Int?>> = emptyMap(),
-    val message: String = "测试所有 VLESS 节点，可能消耗移动数据。HY2 暂不支持。",
+    val message: String = uiText("测试所有 VLESS 节点，可能消耗移动数据。HY2 暂不支持。", "Tests all VLESS nodes. Mobile data may be used. HY2 unsupported."),
     val running: Boolean = false
 )
 
@@ -36,17 +37,47 @@ class ProbeViewModel @Inject constructor(
     val state = current.asStateFlow()
     private var job: Job? = null
 
+    fun dashboard(preferred: Long?) {
+        if (job?.isActive == true) return
+        job = viewModelScope.launch {
+            current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
+            try {
+                val nodes = repo.allNodes().filter { it.protocol == NodeProtocol.VLESS }
+                val node = nodes.firstOrNull { it.id == preferred } ?: nodes.firstOrNull()
+                if (node == null) {
+                    current.value = ProbeState(message = uiText("请先添加 VLESS 节点", "Add a VLESS node first"))
+                    return@launch
+                }
+                val credentials = repo.credentialResolver()
+                var values = emptyMap<String, Int?>()
+                current.value = ProbeState(message = node.name, running = true)
+                for ((name, url) in sites) {
+                    ensureActive()
+                    val ms = engine.testNodeLatency(node, credentials, url)?.takeIf { it.success }?.latencyMs
+                    values = values + (name to ms)
+                    current.value = ProbeState(mapOf(node.name to values), node.name, true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                current.value = current.value.copy(message = uiText("无法读取节点或凭据", "Cannot load nodes or credentials"))
+            } finally {
+                current.value = current.value.copy(running = false)
+            }
+        }
+    }
+
     fun toggle() {
         if (current.value.running) {
             job?.cancel()
             return
         }
         job = viewModelScope.launch {
-            current.value = ProbeState(running = true, message = "读取节点…")
+            current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
             try {
                 val nodes = repo.allNodes().filter { it.protocol == NodeProtocol.VLESS }
                 if (nodes.isEmpty()) {
-                    current.value = ProbeState(message = "请先添加 VLESS 节点。当前内核不支持 HY2。")
+                    current.value = ProbeState(message = uiText("请先添加 VLESS 节点。当前内核不支持 HY2。", "Add a VLESS node. HY2 unsupported."))
                     return@launch
                 }
                 val keys = nodes.associateWith { "#${it.id} ${it.name}" }
@@ -68,14 +99,14 @@ class ProbeViewModel @Inject constructor(
                         if (ms == null) failed++
                         rows = rows + (key to (rows.getValue(key) + (name to ms)))
                         done++
-                        current.value = ProbeState(rows, "共 $done 项，失败 $failed 项", true)
+                        current.value = ProbeState(rows, uiText("共 $done 项，失败 $failed 项", "$done tests · $failed failed"), true)
                     }
                 }
             } catch (e: CancellationException) {
-                current.value = current.value.copy(message = "测试已取消")
+                current.value = current.value.copy(message = uiText("测试已取消", "Test cancelled"))
                 throw e
             } catch (_: Exception) {
-                current.value = current.value.copy(message = "无法读取节点或凭据")
+                current.value = current.value.copy(message = uiText("无法读取节点或凭据", "Cannot load nodes or credentials"))
             } finally {
                 current.value = current.value.copy(running = false)
             }

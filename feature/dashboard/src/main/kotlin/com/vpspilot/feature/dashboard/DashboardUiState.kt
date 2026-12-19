@@ -18,6 +18,9 @@ data class DashboardUiState(
 
     /** 是否正在测试网站延迟 */
     val isTestingSites: Boolean = false,
+    val probeLabel: String = "",
+    val results: Map<String, Int?> = emptyMap(),
+    val targets: List<String> = emptyList(),
 
     /** 是否正在切换服务器 */
     val isSwitchingServer: Boolean = false,
