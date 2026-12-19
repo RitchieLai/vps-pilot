@@ -74,11 +74,15 @@ fun DashboardScreen(
 
         when (val ds = state.dataState) {
             is UiState.Loading -> LoadingState()
-            is UiState.Empty -> EmptyState(
-                title = uiText("还没有服务器", "No servers"),
-                description = uiText("前往「服务器」页面添加你的第一台 VPS，即可开始监控运行状态。", "Add a VPS under Servers to start monitoring.")
-            )
-            is UiState.Error -> {
+            is UiState.Empty -> LazyColumn(
+                contentPadding = PaddingValues(Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            ) {
+                item { Text(uiText("前往服务器页添加 VPS 即可监控。", "Add a VPS under Servers to start monitoring.")) }
+                item { SiteLatencyCard(state, state.isTestingSites, { onEvent(DashboardEvent.RetestSites) }) }
+            }
+            is UiState.Error -> LazyColumn {
+                item {
                 val key = state.pendingKey
                 if (key != null) {
                     Column(Modifier.fillMaxWidth().padding(Spacing.xl)) {
@@ -108,6 +112,8 @@ fun DashboardScreen(
                         onRetry = { onEvent(DashboardEvent.Refresh) }
                     )
                 }
+            }
+            item { SiteLatencyCard(state, state.isTestingSites, { onEvent(DashboardEvent.RetestSites) }, Modifier.padding(Spacing.xl)) }
             }
             is UiState.Success -> {
                 DashboardContent(

@@ -1,5 +1,7 @@
 package com.vpspilot.feature.servers
 
+import com.vpspilot.core.model.uiText
+
 /**
  * 服务器表单的字段与校验。
  *
