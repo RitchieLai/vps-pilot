@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 data class ProbeState(
     val rows: Map<String, Map<String, Int?>> = emptyMap(),
-    val message: String = uiText("测试所有 VLESS 节点，可能消耗移动数据。HY2 暂不支持。", "Tests all VLESS nodes. Mobile data may be used. HY2 unsupported."),
+    val message: String = uiText("测试所有 VLESS / HY2 节点，可能消耗移动数据。", "Tests all VLESS / HY2 nodes. Mobile data may be used."),
     val running: Boolean = false
 )
 
@@ -42,10 +42,10 @@ class ProbeViewModel @Inject constructor(
         job = viewModelScope.launch {
             current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
             try {
-                val nodes = repo.allNodes().filter { it.protocol == NodeProtocol.VLESS }
+                val nodes = repo.allNodes().filter { it.protocol.isImplemented }
                 val node = nodes.firstOrNull { it.id == preferred } ?: nodes.firstOrNull()
                 if (node == null) {
-                    current.value = ProbeState(message = uiText("请先添加 VLESS 节点", "Add a VLESS node first"))
+                    current.value = ProbeState(message = uiText("请先添加 VLESS / HY2 节点", "Add a VLESS / HY2 node first"))
                     return@launch
                 }
                 val credentials = repo.credentialResolver()
@@ -75,9 +75,9 @@ class ProbeViewModel @Inject constructor(
         job = viewModelScope.launch {
             current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
             try {
-                val nodes = repo.allNodes().filter { it.protocol == NodeProtocol.VLESS }
+                val nodes = repo.allNodes().filter { it.protocol.isImplemented }
                 if (nodes.isEmpty()) {
-                    current.value = ProbeState(message = uiText("请先添加 VLESS 节点。当前内核不支持 HY2。", "Add a VLESS node. HY2 unsupported."))
+                    current.value = ProbeState(message = uiText("请先添加 VLESS / HY2 节点。", "Add a VLESS / HY2 node."))
                     return@launch
                 }
                 val keys = nodes.associateWith { "#${it.id} ${it.name}" }

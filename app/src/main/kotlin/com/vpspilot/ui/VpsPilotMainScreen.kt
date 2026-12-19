@@ -79,7 +79,7 @@ fun VpsPilotMainScreen(
         else vpnVm.permissionDenied()
     }
     val startOrStop = {
-        val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol == "VLESS" })
+        val request = if (activeId == null && nodes.any { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") })
             android.net.VpnService.prepare(context) else null
         if (request != null) consent.launch(request) else vpnVm.toggleConnection()
     }
@@ -92,7 +92,7 @@ fun VpsPilotMainScreen(
     }
     val toggleVpn: () -> Unit = {
         if (activeId == null && android.os.Build.VERSION.SDK_INT >= 33 &&
-            nodes.any { it.id == selectedNode && it.protocol == "VLESS" } &&
+            nodes.any { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") } &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -168,7 +168,7 @@ fun VpsPilotMainScreen(
                     targets = probeVm.sites.keys.toList()), onEvent = { event ->
                     when (event) {
                         DashboardEvent.ToggleVpnConnection -> {
-                            if (activeId == null && nodes.none { it.id == selectedNode && it.protocol == "VLESS" })
+                            if (activeId == null && nodes.none { it.id == selectedNode && it.protocol in setOf("VLESS", "HYSTERIA2") })
                                 navController.navigate(TopLevelDestination.VPN.route)
                             else toggleVpn()
                         }

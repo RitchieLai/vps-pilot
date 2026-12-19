@@ -113,6 +113,21 @@ fun NodeFormScreen(
                 helper = uiText("校验通过后加密存入 Keystore", "Encrypted after validation")
             )
 
+            if (form.protocol == NodeProtocolUi.HYSTERIA2) {
+                FormSectionTitle("TLS · QUIC")
+                FormTextField(label = "SNI", value = form.sni, onValueChange = { form = form.copy(sni = it.trim()) })
+                FormTextField(label = uiText("证书 SHA-256 指纹（可选）", "Certificate SHA-256 (optional)"),
+                    value = form.pin, onValueChange = { form = form.copy(pin = it.trim()) },
+                    error = if (showErrors) errors["pin"] else null)
+                FormTextField(label = uiText("Salamander 混淆密码（可选）", "Salamander password (optional)"),
+                    value = form.salamander, isPassword = true, keyboardType = KeyboardType.Password,
+                    onValueChange = { form = form.copy(salamander = it) })
+                FormTextField(label = uiText("跳跃端口（可选）", "Port hopping (optional)"),
+                    placeholder = "20000-20100", value = form.hyPorts,
+                    onValueChange = { form = form.copy(hyPorts = it.trim()) },
+                    error = if (showErrors) errors["hyPorts"] else null)
+            }
+
             // ── VLESS 专属 ──
             if (form.protocol == NodeProtocolUi.VLESS) {
                 FormSectionTitle(uiText("传输层安全", "Transport security"))

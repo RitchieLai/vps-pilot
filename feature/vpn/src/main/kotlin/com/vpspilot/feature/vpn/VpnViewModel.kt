@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.vpspilot.data.vpn.imports.HyOptions
 
 /**
  * VPN 节点页 ViewModel。
@@ -75,14 +76,17 @@ class VpnViewModel @Inject constructor(
             _nodeError.value = null
             nodes.forEach { n ->
                 try {
-                    val alias = "node-${java.util.UUID.randomUUID()}"
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, n.credential) }
+                    val hy = n.protocol == com.vpspilot.core.model.NodeProtocol.HYSTERIA2
+                val alias = (if (hy) HyOptions.PREFIX else "node-") + java.util.UUID.randomUUID()
+                val secret = if (hy) HyOptions.pack(n.credential, n.salamander, n.pin.replace(":", "")) else n.credential
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, secret) }
 
                     val entity = com.vpspilot.data.db.entity.NodeEntity(
                         name = n.name,
                         protocol = n.protocol.name,
                         transport = n.transport.name,
-                        security = n.security.name,
+                        security = if (hy) "TLS" else n.security.name,
+                    portHopping = n.hyPorts,
                         server = n.server,
                         port = n.port,
                         credentialAlias = alias,
@@ -108,14 +112,17 @@ class VpnViewModel @Inject constructor(
         viewModelScope.launch {
             _nodeError.value = null
             try {
-                val alias = "node-${java.util.UUID.randomUUID()}"
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, form.credential) }
+                val hy = form.protocol == NodeProtocolUi.HYSTERIA2
+                val alias = (if (hy) HyOptions.PREFIX else "node-") + java.util.UUID.randomUUID()
+                val secret = if (hy) HyOptions.pack(form.credential, form.salamander, form.pin.replace(":", "")) else form.credential
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, secret) }
 
                 val entity = com.vpspilot.data.db.entity.NodeEntity(
                     name = form.name,
                     protocol = form.protocol.name,
                     transport = form.transport.name,
-                    security = form.security.name,
+                    security = if (hy) "TLS" else form.security.name,
+                    portHopping = form.hyPorts.takeIf { hy && it.isNotBlank() },
                     server = form.server,
                     port = form.port.toIntOrNull() ?: 443,
                     credentialAlias = alias,
@@ -167,7 +174,7 @@ class VpnViewModel @Inject constructor(
             }
             val node = _nodes.value.firstOrNull { it.id == _connectedNodeId.value }
             if (node == null) _nodeError.value = uiText("请先选择节点", "Select a node first")
-            else if (node.protocol != "VLESS") _nodeError.value = uiText("当前仅支持 VLESS", "Only VLESS is supported")
+            else if (node.protocol !in setOf("VLESS", "HYSTERIA2")) _nodeError.value = uiText("仅支持 VLESS 和 HY2", "VLESS and HY2 only")
             else context.startForegroundService(intent.putExtra("nodeId", node.id))
         } catch (e: Exception) {
             _nodeError.value = uiText("系统未能启动 VPN（${e.javaClass.simpleName}）", "VPN start failed (${e.javaClass.simpleName})")

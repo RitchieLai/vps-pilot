@@ -75,10 +75,6 @@ class XrayVpnEngine(
         try {
             _state.value = VpnState.Preparing
 
-            if (node.requiresSingBox) {
-                _state.value = VpnState.Error(uiText("当前内核不支持 HY2", "HY2 unsupported"), VpnError.CORE_START_FAILED)
-                return@withContext false
-            }
             // 1. 解析凭据（从 Keystore）
             val credential = credentials.resolve(node)
             if (credential.isNullOrBlank()) {
@@ -207,7 +203,6 @@ class XrayVpnEngine(
                 latencyMs = null,
                 success = false,
                 errorMessage = when {
-                    node.requiresSingBox -> uiText("暂不支持 HY2", "HY2 unsupported")
                     e.message.orEmpty().contains("timeout", true) || e.message.orEmpty().contains("deadline", true) -> uiText("请求超时", "Request timed out")
                     e.message.orEmpty().contains("invalid status", true) -> uiText("网站响应状态异常", "Unexpected site response")
                     e.message.orEmpty().contains("config", true) || e is IllegalArgumentException -> uiText("节点配置不兼容", "Incompatible configuration")

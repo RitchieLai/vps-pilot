@@ -99,7 +99,7 @@ fun NetTestScreen(
 
         Text(message, modifier = Modifier.padding(horizontal = Spacing.xl))
         Text(
-            uiText("仅 VLESS · 每项最多两次，取成功请求最短耗时。测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。", "VLESS only. Best of up to two requests via a separate node connection. YouTube tests robots.txt only, not video playback or the system VPN."),
+            uiText("VLESS / HY2 · 测试使用独立节点连接。YouTube 仅测 robots.txt，无法验证系统 VPN 和视频播放。", "VLESS / HY2 · Separate node connections. YouTube tests robots.txt only, not video playback or the system VPN."),
             modifier = Modifier.padding(horizontal = Spacing.xl, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall
         )
