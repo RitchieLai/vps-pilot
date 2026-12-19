@@ -3,6 +3,7 @@ package com.vpspilot.feature.dashboard
 import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -389,53 +390,54 @@ fun SiteLatencyCard(
     modifier: Modifier = Modifier
 ) {
     VpsCard(modifier = modifier) {
-        Column {
-            CardHeader(
-                title = uiText("常用网站延迟", "Website latency"),
-                trailing = {
-                    TextButton(
-                        onClick = onRetest,
-                        enabled = !isTesting
-                    ) {
-                        if (isTesting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(uiText("测试中…", "Testing…"), style = MaterialTheme.typography.labelSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardHeader(title = uiText("常用网站延迟", "Website latency"), subtitle = state.probeLabel)
+            val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
+            // The last cell is the in-place refresh action.
+            (0..state.targets.size).toList().chunked(columns).forEach { indices ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    indices.forEach { index ->
+                        val name = state.targets.getOrNull(index)
+                        val tile = Modifier.weight(1f).aspectRatio(1f)
+                        val shape = RoundedCornerShape(14.dp)
+                        if (name == null) {
+                            Surface(onClick = onRetest, enabled = !isTesting, modifier = tile,
+                                color = MaterialTheme.colorScheme.primaryContainer, shape = shape) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    if (isTesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    else Text("↻", style = MaterialTheme.typography.titleLarge)
+                                    Text(if (isTesting) "${state.results.size}/${state.targets.size}"
+                                        else uiText("重测", "Retest"), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         } else {
-                            Text(uiText("重新测试", "Retest"), style = MaterialTheme.typography.labelSmall)
+                            val ms = state.results[name]
+                            val failed = name in state.results && ms == null
+                            val color = when {
+                                failed -> StatusBad
+                                ms == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                ms < 200 -> StatusGood
+                                ms <= 500 -> StatusWarn
+                                else -> StatusBad
+                            }
+                            Column(tile.background(color.copy(alpha = 0.12f), shape),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                Spacer(Modifier.height(4.dp))
+                                Text(when {
+                                    ms != null -> ms.toString()
+                                    failed -> uiText("失败", "Failed")
+                                    isTesting -> "…"
+                                    else -> "—"
+                                }, color = color, style = MaterialTheme.typography.titleMedium)
+                                if (ms != null) Text("ms", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
+                    repeat(columns - indices.size) { Spacer(Modifier.weight(1f)) }
                 }
-            )
-
-            Text(state.probeLabel, style = MaterialTheme.typography.bodySmall)
-            val scale = maxOf(500, state.results.values.filterNotNull().maxOrNull() ?: 0)
-            if (state.results.isNotEmpty() || isTesting) state.targets.forEach { name ->
-                val ms = state.results[name]
-                val label = when {
-                    ms != null -> "$ms ms"
-                    name in state.results -> uiText("失败", "Failed")
-                    isTesting -> "…"
-                    else -> uiText("未测", "Untested")
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(name, style = MaterialTheme.typography.bodyMedium)
-                    Text(label, style = MaterialTheme.typography.labelMedium)
-                }
-                androidx.compose.material3.LinearProgressIndicator(
-                    progress = { if (ms == null) 0f else (ms.toFloat() / scale).coerceIn(0.01f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = when {
-                        ms == null -> MaterialTheme.colorScheme.outline
-                        ms < 200 -> Color(0xFF25B87D)
-                        ms <= 500 -> Color(0xFFE1A126)
-                        else -> StatusBad
-                    }
-                )
             }
         }
     }
