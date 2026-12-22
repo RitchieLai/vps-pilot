@@ -210,7 +210,11 @@ fun VpsPilotMainScreen(
                 )
             }
             composable(TopLevelDestination.VPN.route) {
+                val settingsVm: SettingsViewModel = hiltViewModel()
+                val exportSettings by settingsVm.settings.collectAsStateWithLifecycle()
                 VpnScreen(
+                    requireAuth = exportSettings.biometricEnabled,
+                    exportLinks = vpnVm::exportLinks,
                     routeLocked = activeId != null,
                     connectedNodeId = activeId ?: selectedNode,
                     statusLabel = liveVpn.connectionLabel(),

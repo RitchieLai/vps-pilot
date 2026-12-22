@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -72,6 +73,8 @@ fun VpnScreen(
     isConnected: Boolean = false,
     statusLabel: String = uiText("未连接", "Disconnected"),
     isTestingAll: Boolean = false,
+    requireAuth: Boolean = true,
+    exportLinks: suspend (List<Long>) -> String = { error("No exporter") },
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
     onTestAll: () -> Unit = {},
@@ -81,6 +84,10 @@ fun VpnScreen(
     routeLocked: Boolean = false,
     nodeError: String? = null
 ) {
+    val sharing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    nodes.firstOrNull { it.id == sharing.value }?.let { selected ->
+        ExportDialog(selected.id, selected.name, nodes.map { it.id }, requireAuth, exportLinks) { sharing.value = null }
+    }
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
     Scaffold(
@@ -211,6 +218,7 @@ fun VpnScreen(
                         NodeRow(
                             node = node,
                             isCurrent = node.id == connectedNodeId,
+                            onShare = { sharing.value = node.id },
                             onClick = { onSelectNode(node.id) }
                         )
                     }
@@ -305,6 +313,7 @@ private fun VpnStatusCard(
 private fun NodeRow(
     node: NodeListItem,
     isCurrent: Boolean,
+    onShare: () -> Unit,
     onClick: () -> Unit
 ) {
     Surface(
@@ -371,6 +380,9 @@ private fun NodeRow(
                 )
             }
 
+            IconButton(onClick = onShare) {
+                Icon(Icons.Outlined.Share, uiText("分享配置", "Share configuration"))
+            }
             // 延迟
             Column(horizontalAlignment = Alignment.End) {
                 if (node.isOnline == false) {

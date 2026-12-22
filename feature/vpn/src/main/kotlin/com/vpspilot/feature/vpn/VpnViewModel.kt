@@ -150,6 +150,20 @@ class VpnViewModel @Inject constructor(
 
     val selectedNodeId = _connectedNodeId.asStateFlow()
 
+    suspend fun exportLinks(ids: List<Long>): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        require(ids.isNotEmpty() && ids.size <= 1000)
+        val resolver = nodeRepository.credentialResolver()
+        val result = StringBuilder()
+        for (id in ids) {
+            val node = requireNotNull(nodeRepository.getNode(id))
+            val secret = requireNotNull(resolver.resolve(node))
+            if (result.isNotEmpty()) result.append('\n')
+            result.append(com.vpspilot.data.vpn.imports.NodeLinkCodec.link(node, secret))
+            require(result.length <= com.vpspilot.data.vpn.imports.NodeLinkCodec.LIMIT)
+        }
+        result.toString()
+    }
+
     fun selectNode(id: Long) {
         if (id == _connectedNodeId.value) return
         if (VpsPilotVpnService.activeId.value != null) {

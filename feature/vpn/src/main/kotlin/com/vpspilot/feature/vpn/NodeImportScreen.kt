@@ -4,6 +4,7 @@ import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,11 +66,16 @@ fun NodeImportScreen(
                 .padding(horizontal = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            ImportActions { links ->
+                input = links
+                parsed = NodeUriParser.parseAll(links)
+            }
             FormTextField(
+                modifier = Modifier.heightIn(max = 165.dp),
                 label = uiText("分享链接（可粘贴多行）", "Share links (one per line)"),
                 value = input,
                 onValueChange = {
-                    input = it
+                    input = it.take(com.vpspilot.data.vpn.imports.NodeLinkCodec.LIMIT)
                     parsed = null
                 },
                 singleLine = false,
@@ -79,7 +85,10 @@ fun NodeImportScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
-                    onClick = { parsed = NodeUriParser.parseAll(input) },
+                    onClick = {
+                        parsed = runCatching { NodeUriParser.parseAll(com.vpspilot.data.vpn.imports.NodeLinkCodec.normalize(input)) }
+                            .getOrElse { emptyList<com.vpspilot.data.vpn.imports.ParsedNodeUri>() to listOf(UriParseResult.Failure(uiText("格式无效或超出 1000 行", "Invalid format or over 1000 lines"), "")) }
+                    },
                     modifier = Modifier.weight(1f),
                     enabled = input.isNotBlank()
                 ) { Text(uiText("解析", "Parse")) }

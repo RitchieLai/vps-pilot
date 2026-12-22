@@ -107,3 +107,5 @@ LGPL-3.0: https://www.gnu.org/licenses/lgpl-3.0.txt
 ## GFWList domain snapshot
 
 Unmodified data from https://github.com/Loyalsoldier/v2ray-rules-dat/blob/release/gfw.txt (Git blob 6daa1f487cf285dcf757c163aafcdc12191f3ab5), derived from https://github.com/gfwlist/gfwlist (LGPL-2.1, https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). Plain text in data/vpn/src/main/assets/gfw.txt.
+
+- ZXing core 3.5.3 (https://github.com/zxing/zxing) and ZXing Android Embedded 4.3.0 (https://github.com/journeyapps/zxing-android-embedded), Apache License 2.0. Local QR reading and writing.

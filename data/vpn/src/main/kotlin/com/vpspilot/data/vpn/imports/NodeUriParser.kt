@@ -100,7 +100,7 @@ object NodeUriParser {
 
     private fun parseVless(uri: String): UriParseResult {
         // vless://uuid@host:port?params#name
-        val body = uri.substringAfter("vless://")
+        val body = uri.substringAfter("://")
         val (mainPart, name) = splitFragment(body)
         val (authority, query) = splitQuery(mainPart)
 
@@ -109,8 +109,8 @@ object NodeUriParser {
         if (at <= 0) {
             return UriParseResult.Failure("VLESS 链接缺少 UUID", uri)
         }
-        val uuid = authority.substring(0, at)
-        val hostPort = authority.substring(at + 1)
+        val uuid = decode(authority.substring(0, at).replace("+", "%2B"))
+        val hostPort = authority.substring(at + 1).removeSuffix("/")
 
         val (host, port) = splitHostPort(hostPort)
             ?: return UriParseResult.Failure("无法解析主机与端口", uri)
