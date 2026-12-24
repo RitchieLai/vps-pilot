@@ -24,15 +24,30 @@ data class ProbeState(
 @HiltViewModel
 class ProbeViewModel @Inject constructor(
     private val repo: NodeRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
     private val engine: VpnEngine
 ) : ViewModel() {
-    val sites = linkedMapOf(
+    private val defaults = linkedMapOf(
         "Google" to "https://www.google.com/generate_204",
         "GitHub" to "https://github.com/robots.txt",
         "ChatGPT" to "https://chatgpt.com/robots.txt",
         "Gemini" to "https://gemini.google.com/robots.txt",
         "YouTube" to "https://www.youtube.com/robots.txt"
     )
+    private val prefs = context.getSharedPreferences("latency_sites", 0)
+    private fun resolve(names: List<String>) = names.filter { it.isNotBlank() }.associateWith {
+        defaults[it] ?: "https://$it/"
+    }
+    private val selection = androidx.compose.runtime.mutableStateOf(
+        resolve(prefs.getString("names", null)?.split('|') ?: defaults.keys.toList()))
+    val sites get() = selection.value
+    fun saveSites(names: List<String>) {
+        pauseDashboard()
+        lastKey = null
+        prefs.edit().putString("names", names.joinToString("|")).apply()
+        selection.value = resolve(names)
+        current.value = ProbeState(message = "")
+    }
     private val current = MutableStateFlow(ProbeState())
     val state = current.asStateFlow()
     private var job: Job? = null
@@ -50,6 +65,10 @@ class ProbeViewModel @Inject constructor(
     }
 
     fun dashboard(preferred: Long?, network: Long?, manual: Boolean = false) {
+        if (sites.isEmpty()) {
+            current.value = ProbeState(message = uiText("点 ＋ 添加网站", "Tap + to add a website"))
+            return
+        }
         val key = preferred to network
         if (job?.isActive == true && runningKey == key) return
         if (!manual && key == lastKey && android.os.SystemClock.elapsedRealtime() - completedAt < 120_000L) return
@@ -90,6 +109,10 @@ class ProbeViewModel @Inject constructor(
     }
 
     fun toggle() {
+        if (sites.isEmpty()) {
+            current.value = ProbeState(message = uiText("请在看板添加网站", "Add websites on the dashboard"))
+            return
+        }
         if (current.value.running) {
             job?.cancel()
             return

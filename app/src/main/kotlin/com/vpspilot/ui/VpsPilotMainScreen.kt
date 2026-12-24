@@ -191,6 +191,10 @@ fun VpsPilotMainScreen(
                                 navController.navigate(TopLevelDestination.VPN.route)
                             else toggleVpn()
                         }
+                        is DashboardEvent.Sites -> {
+                            probeVm.saveSites(event.names)
+                            retest(true)
+                        }
                         DashboardEvent.RetestSites -> retest(true)
                         DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
                         DashboardEvent.OpenTerminal -> {

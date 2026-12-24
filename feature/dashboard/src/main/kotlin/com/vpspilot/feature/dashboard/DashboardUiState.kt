@@ -48,6 +48,7 @@ data class ServerOption(
 data class DashboardKey(val serverId: Long, val host: String, val port: Int, val type: String, val hex: String)
 
 sealed interface DashboardEvent {
+    data class Sites(val names: List<String>) : DashboardEvent
     data class Trust(val key: DashboardKey) : DashboardEvent
     /** 手动刷新 */
     data object Refresh : DashboardEvent

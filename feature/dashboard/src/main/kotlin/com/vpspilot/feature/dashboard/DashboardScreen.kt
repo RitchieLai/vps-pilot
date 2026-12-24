@@ -269,7 +269,8 @@ private fun DashboardContent(
             SiteLatencyCard(
                 state = state,
                 isTesting = state.isTestingSites,
-                onRetest = { onEvent(DashboardEvent.RetestSites) }
+                onRetest = { onEvent(DashboardEvent.RetestSites) },
+                onSites = { onEvent(DashboardEvent.Sites(it)) }
             )
         }
 

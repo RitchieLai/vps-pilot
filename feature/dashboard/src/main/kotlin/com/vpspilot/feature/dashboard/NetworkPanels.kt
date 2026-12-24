@@ -156,16 +156,20 @@ private fun TrafficPlot(samples: List<TrafficSample>) {
 }
 
 @Composable
-fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () -> Unit, modifier: Modifier = Modifier) {
-    var count by rememberSaveable { mutableStateOf(4) }
+fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () -> Unit, onSites: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+    var edit by rememberSaveable { mutableStateOf(0) }
+    if (edit != 0) SiteEditor(state.targets, edit == 1, { edit = 0 }) {
+        edit = 0
+        onSites(it)
+    }
     VpsCard(modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PanelTitle(Icons.Outlined.Wifi, blue, uiText("延迟测试", "Latency test")) {
-                IconButton(onClick = { count-- }, enabled = count > 2) {
-                    Icon(Icons.Outlined.Remove, uiText("减少列数", "Fewer columns"))
+                IconButton(onClick = { edit = 1 }) {
+                    Icon(Icons.Outlined.Add, uiText("添加网站", "Add website"))
                 }
-                IconButton(onClick = { count++ }, enabled = count < 4) {
-                    Icon(Icons.Outlined.Add, uiText("增加列数", "More columns"))
+                IconButton(onClick = { edit = 2 }, enabled = state.targets.isNotEmpty()) {
+                    Icon(Icons.Outlined.Remove, uiText("删除网站", "Remove websites"))
                 }
                 IconButton(onClick = onRetest, enabled = !isTesting) {
                     if (isTesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -174,7 +178,7 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
             }
             Text(state.probeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = (maxWidth.value / (73f * LocalDensity.current.fontScale)).toInt().coerceIn(1, count)
+                val columns = (maxWidth.value / (73f * LocalDensity.current.fontScale)).toInt().coerceIn(1, 4)
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     state.targets.chunked(columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -190,8 +194,8 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                 Column(Modifier.weight(1f).background(ink.copy(.075f), RoundedCornerShape(11.dp))
                                     .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    SiteMark(name)
-                                    Text(name, color = ink, fontSize = 12.sp)
+                                    if ('.' in name) RemoteMark(name) else SiteMark(name)
+                                    Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Spacer(Modifier.fillMaxWidth(.75f).height(1.dp).background(ink.copy(.13f)))
                                     Text(when {
                                         ms != null -> "$ms ms"
