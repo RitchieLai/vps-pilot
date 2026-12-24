@@ -1,6 +1,7 @@
 package com.vpspilot.feature.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -41,27 +42,47 @@ private fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: @
 }
 
 @Composable
-fun NetworkChartCard(data: DashboardData, samples: List<TrafficSample>, ssh: () -> Unit, logs: () -> Unit) {
+fun NetworkChartCard(data: DashboardData?, remote: List<TrafficSample>, local: LocalTraffic, ssh: () -> Unit, logs: () -> Unit) {
+    var preferRemote by rememberSaveable { mutableStateOf(false) }
+    val server = preferRemote && data != null
+    val samples = if (server) remote else local.samples
+    val sent = if (server) data?.totalUpload else local.sent
+    val received = if (server) data?.totalDownload else local.received
     val last = samples.lastOrNull()
     VpsCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            PanelTitle(Icons.Outlined.Speed, coral, uiText("实时网络", "Live traffic")) {
-                TextButton(onClick = ssh) { Text("SSH") }
-                TextButton(onClick = logs) { Text(uiText("日志", "Logs")) }
+            PanelTitle(Icons.Outlined.Speed, coral, uiText("流量统计", "Traffic")) {
+                OutlinedButton(onClick = ssh, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 9.dp)) { Text(uiText("连接 ›", "SSH ›")) }
+                Spacer(Modifier.width(6.dp))
+                OutlinedButton(onClick = logs, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 9.dp)) { Text(uiText("日志 ›", "Logs ›")) }
+            }
+            Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(.18f)))
+            if (data != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = !server, onClick = { preferRemote = false }, label = { Text(uiText("本机 Pilot", "Pilot app")) })
+                    FilterChip(selected = server, onClick = { preferRemote = true }, label = { Text("VPS") })
+                }
             }
             TrafficPlot(samples)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat(Icons.Outlined.ArrowUpward, coral, uiText("上传速度", "Upload"), rate(last?.up))
-                Stat(Icons.Outlined.CloudUpload, coral, uiText("累计上传", "Sent"), if (last?.up == null && data.totalUpload == 0L) "—" else formatBytes(data.totalUpload))
+                Stat(Icons.Outlined.CloudUpload, coral, uiText("累计上传", "Sent"), sent?.let { formatBytes(it) } ?: "—")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat(Icons.Outlined.ArrowDownward, blue, uiText("下载速度", "Download"), rate(last?.down))
-                Stat(Icons.Outlined.CloudDownload, blue, uiText("累计下载", "Received"), if (last?.down == null && data.totalDownload == 0L) "—" else formatBytes(data.totalDownload))
+                Stat(Icons.Outlined.CloudDownload, blue, uiText("累计下载", "Received"), received?.let { formatBytes(it) } ?: "—")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!server) {
+                    Stat(Icons.Outlined.Link, Color(0xFF39A467), uiText("活跃连接", "Connections"), local.connections?.toString() ?: "—")
+                    Stat(Icons.Outlined.Memory, Color(0xFFE56062), uiText("应用占用", "App RSS"), local.rss?.let { formatBytes(it) } ?: "—")
+                } else {
                 Stat(Icons.Outlined.TrendingUp, Color(0xFF39A467), uiText("上传峰值", "Peak up"), rate(samples.mapNotNull { it.up }.maxOrNull()))
                 Stat(Icons.Outlined.TrendingDown, Color(0xFFE56062), uiText("下载峰值", "Peak down"), rate(samples.mapNotNull { it.down }.maxOrNull()))
+                }
             }
+            if (!server) Text(uiText("本机 Pilot · 含 VPN、SSH 和测速，流量自系统启动累计", "Pilot UID since boot · includes VPN, SSH and tests"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -70,7 +91,7 @@ private fun rate(value: Long?) = value?.let { formatBytesPerSec(it) } ?: "—"
 
 @Composable
 private fun RowScope.Stat(icon: ImageVector, color: Color, label: String, value: String) {
-    Row(Modifier.weight(1f).background(color.copy(.10f), RoundedCornerShape(12.dp)).padding(9.dp),
+    Row(Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline.copy(.25f), RoundedCornerShape(12.dp)).background(color.copy(.075f), RoundedCornerShape(12.dp)).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (LocalDensity.current.fontScale < 1.3f) {
             Icon(icon, null, Modifier.background(color.copy(.18f), CircleShape).padding(6.dp).size(17.dp), color)
@@ -85,13 +106,13 @@ private fun RowScope.Stat(icon: ImageVector, color: Color, label: String, value:
 
 @Composable
 private fun TrafficPlot(samples: List<TrafficSample>) {
-    val end = samples.lastOrNull()?.at ?: return
-    val top = maxOf(1024L, samples.maxOf { maxOf(it.up ?: 0L, it.down ?: 0L) })
+    val end = samples.lastOrNull()?.at ?: System.currentTimeMillis()
+    val top = maxOf(1024L, samples.maxOfOrNull { maxOf(it.up ?: 0L, it.down ?: 0L) } ?: 0L)
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     val stamp = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    Column(Modifier.fillMaxWidth().background(ink.copy(.055f), RoundedCornerShape(12.dp)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().border(1.dp, ink.copy(.20f), RoundedCornerShape(12.dp)).background(ink.copy(.045f), RoundedCornerShape(12.dp)).padding(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(uiText("VPS · 10 分钟", "VPS · 10 min"), fontSize = 12.sp)
+            Text(uiText("10 分钟", "10 min"), Modifier.background(ink.copy(.09f), CircleShape).padding(horizontal = 9.dp), fontSize = 12.sp)
             Text(uiText("● 上传", "● Up"), color = coral, fontSize = 12.sp)
             Text(uiText("● 下载", "● Down"), color = blue, fontSize = 12.sp)
         }
@@ -139,7 +160,7 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
     var count by rememberSaveable { mutableStateOf(4) }
     VpsCard(modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PanelTitle(Icons.Outlined.Wifi, blue, uiText("常用网站延迟", "Website latency")) {
+            PanelTitle(Icons.Outlined.Wifi, blue, uiText("延迟测试", "Latency test")) {
                 IconButton(onClick = { count-- }, enabled = count > 2) {
                     Icon(Icons.Outlined.Remove, uiText("减少列数", "Fewer columns"))
                 }

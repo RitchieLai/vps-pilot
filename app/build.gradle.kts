@@ -46,8 +46,8 @@ android {
         applicationId = "com.vpspilot"
         minSdk = 29
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.1.14"
+        versionCode = 15
+        versionName = "0.1.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

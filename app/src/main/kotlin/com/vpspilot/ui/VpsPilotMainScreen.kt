@@ -1,5 +1,7 @@
 package com.vpspilot.ui
 
+import kotlinx.coroutines.launch
+
 import com.vpspilot.core.model.uiText
 import com.vpspilot.core.model.connectionLabel
 import com.vpspilot.core.model.isActiveConnection
@@ -155,7 +157,12 @@ fun VpsPilotMainScreen(
                 val vm: DashboardViewModel = hiltViewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(entry) {
-                    entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { vm.monitor() }
+                    entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                        kotlinx.coroutines.coroutineScope {
+                            launch { vm.sampleLocal() }
+                            vm.monitor()
+                        }
+                    }
                 }
                 val probeVm: ProbeViewModel = hiltViewModel()
                 val probe by probeVm.state.collectAsStateWithLifecycle()

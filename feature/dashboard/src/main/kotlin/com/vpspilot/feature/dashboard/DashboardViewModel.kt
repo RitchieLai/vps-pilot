@@ -74,6 +74,56 @@ class DashboardViewModel @Inject constructor(
 
     fun setRefreshInterval(value: RefreshInterval) { interval = value }
 
+    // Local counters cover this UID, including SSH. Never merge them with VPS totals.
+    suspend fun sampleLocal(): Unit = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val uid = android.os.Process.myUid()
+        var previous: Triple<Long, Long, Long>? = null
+        var rounds = 0
+        while (true) {
+            val tx = android.net.TrafficStats.getUidTxBytes(uid)
+            val rx = android.net.TrafficStats.getUidRxBytes(uid)
+            val clock = android.os.SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
+            val old = previous
+            val elapsed = clock - (old?.first ?: clock)
+            fun speed(total: Long, before: Long?): Long? =
+                if (before == null || before < 0 || total < before || elapsed !in 1L..15000L) null
+                else (total - before) * 1000L / elapsed
+            val sample = TrafficSample(now, speed(tx, old?.second), speed(rx, old?.third))
+            previous = Triple(clock, tx, rx)
+            val details = rounds++ % 3 == 0
+            val sockets = if (details) connectedSockets() else _state.value.local.connections
+            val memory = if (!details) _state.value.local.rss else runCatching {
+                java.io.File("/proc/self/status").useLines { lines ->
+                    lines.first { it.startsWith("VmRSS:") }.substringAfter(':').trim().substringBefore(' ').toLong() * 1024L
+                }
+            }.getOrNull()
+            _state.update { current ->
+                val points = current.local.samples.filter { it.at in (now - 600000L) until now }
+                current.copy(local = LocalTraffic((points + sample).takeLast(121),
+                    tx.takeIf { it >= 0 }, rx.takeIf { it >= 0 }, sockets, memory))
+            }
+            delay(5000L)
+        }
+    }
+
+    private fun connectedSockets(): Int? {
+        val files = java.io.File("/proc/self/fd").listFiles() ?: return null
+        var readable = false
+        val peers = mutableSetOf<String>()
+        for (file in files) {
+            val target = runCatching { android.system.Os.readlink(file.path) }.getOrNull() ?: continue
+            readable = true
+            if (!target.startsWith("socket:[")) continue
+            runCatching {
+                android.os.ParcelFileDescriptor.fromFd(file.name.toInt()).use {
+                    if (android.system.Os.getpeername(it.fileDescriptor) is java.net.InetSocketAddress) peers.add(target)
+                }
+            }
+        }
+        return peers.size.takeIf { readable }
+    }
+
     private val monitorLock = kotlinx.coroutines.sync.Mutex()
     suspend fun monitor() {
         monitorLock.lock()
