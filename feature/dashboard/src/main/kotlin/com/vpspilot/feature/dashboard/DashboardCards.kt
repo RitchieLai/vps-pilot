@@ -160,7 +160,7 @@ fun VpnConnectionCard(
                     ) {
                         while (true) {
                             value = (System.currentTimeMillis() - vpnState.connectedSince).coerceAtLeast(0L)
-                            kotlinx.coroutines.delay(if (elapsed < 60_000L) 1000L else 5000L)
+                            kotlinx.coroutines.delay(if (value < 60_000L) 1000L else 5000L)
                         }
                     }
                     KeyValueRow(label = uiText("连接时长", "Duration"), value = formatDuration(elapsed), mono = true)
