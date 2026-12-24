@@ -53,7 +53,7 @@ object XrayConfigBuilder {
                     require(safe.matches(it))
                     "\"domain:$it\""
                 }
-                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"]}}],""")
+                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}],""")
                 append(""""routing":{"domainStrategy":"AsIs","rules":[""")
                 append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
                 append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}]},""")

@@ -158,11 +158,22 @@ fun VpsPilotMainScreen(
                 }
                 val probeVm: ProbeViewModel = hiltViewModel()
                 val probe by probeVm.state.collectAsStateWithLifecycle()
-                val retest = {
-                    val active = com.vpspilot.data.vpn.service.VpsPilotVpnService.activeId.value
-                    probeVm.dashboard(active ?: context.getSharedPreferences("vpn_selection", 0).getLong("id", -1))
+                val preferred = activeId ?: selectedNode
+                val retest: (Boolean) -> Unit = { manual ->
+                    val network = context.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork
+                    probeVm.dashboard(preferred, network?.networkHandle, manual)
                 }
-                androidx.compose.runtime.LaunchedEffect(entry) { retest() }
+                androidx.compose.runtime.LaunchedEffect(entry, preferred) {
+                    entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                        try {
+                            kotlinx.coroutines.delay(450L)
+                            retest(false)
+                            kotlinx.coroutines.awaitCancellation()
+                        } finally {
+                            probeVm.pauseDashboard()
+                        }
+                    }
+                }
                 DashboardScreen(state = state.copy(liveVpn = liveVpn, isTestingSites = probe.running,
                     probeLabel = probe.message, results = probe.rows.values.firstOrNull().orEmpty(),
                     targets = probeVm.sites.keys.toList()), onEvent = { event ->
@@ -172,7 +183,7 @@ fun VpsPilotMainScreen(
                                 navController.navigate(TopLevelDestination.VPN.route)
                             else toggleVpn()
                         }
-                        DashboardEvent.RetestSites -> retest()
+                        DashboardEvent.RetestSites -> retest(true)
                         DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
                         DashboardEvent.OpenTerminal -> {
                             val data = (state.dataState as? com.vpspilot.core.model.UiState.Success)?.data

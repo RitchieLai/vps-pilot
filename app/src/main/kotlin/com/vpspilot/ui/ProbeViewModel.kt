@@ -37,12 +37,31 @@ class ProbeViewModel @Inject constructor(
     val state = current.asStateFlow()
     private var job: Job? = null
 
-    fun dashboard(preferred: Long?) {
-        if (job?.isActive == true) return
+    private var lastKey: Pair<Long?, Long?>? = null
+    private var completedAt = 0L
+    private var generation = 0L
+    private var runningKey: Pair<Long?, Long?>? = null
+
+    fun pauseDashboard() {
+        generation++
+        job?.cancel()
+        job = null
+        current.value = current.value.copy(running = false)
+    }
+
+    fun dashboard(preferred: Long?, network: Long?, manual: Boolean = false) {
+        val key = preferred to network
+        if (job?.isActive == true && runningKey == key) return
+        if (!manual && key == lastKey && android.os.SystemClock.elapsedRealtime() - completedAt < 120_000L) return
+        job?.cancel()
+        val token = ++generation
+        runningKey = key
+        lastKey = null
         job = viewModelScope.launch {
             current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
             try {
                 val nodes = repo.allNodes().filter { it.protocol.isImplemented }
+                ensureActive()
                 val node = nodes.firstOrNull { it.id == preferred } ?: nodes.firstOrNull()
                 if (node == null) {
                     current.value = ProbeState(message = uiText("请先添加 VLESS / HY2 节点", "Add a VLESS / HY2 node first"))
@@ -54,15 +73,18 @@ class ProbeViewModel @Inject constructor(
                 for ((name, url) in sites) {
                     ensureActive()
                     val ms = engine.testNodeLatency(node, credentials, url)?.takeIf { it.success }?.latencyMs
+                    ensureActive()
                     values = values + (name to ms)
                     current.value = ProbeState(mapOf(node.name to values), node.name, true)
                 }
+                lastKey = key
+                completedAt = android.os.SystemClock.elapsedRealtime()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                current.value = current.value.copy(message = uiText("无法读取节点或凭据", "Cannot load nodes or credentials"))
+                if (token == generation) current.value = current.value.copy(message = uiText("无法读取节点或凭据", "Cannot load nodes or credentials"))
             } finally {
-                current.value = current.value.copy(running = false)
+                if (token == generation) current.value = current.value.copy(running = false)
             }
         }
     }

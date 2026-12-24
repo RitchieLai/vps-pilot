@@ -128,7 +128,7 @@ class DashboardViewModel @Inject constructor(
                             _state.update { it.copy(dataState = UiState.Success(data), isRefreshing = false) }
                         }
                     }
-                    delay(interval.millis)
+                    delay(maxOf(interval.millis.toLong(), 5_000L))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

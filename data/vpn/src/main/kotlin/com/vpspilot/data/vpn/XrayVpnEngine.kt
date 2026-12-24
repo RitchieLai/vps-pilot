@@ -64,7 +64,15 @@ class XrayVpnEngine(
     private val _traffic = MutableStateFlow(VpnTraffic())
     override val traffic: StateFlow<VpnTraffic> = _traffic.asStateFlow()
 
-    private var controller: CoreController? = null
+    @Volatile private var controller: CoreController? = null
+    @Volatile private var stopped = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+    override suspend fun awaitTermination() {
+        val signal = stopped
+        while (isRunning()) {
+            if (kotlinx.coroutines.withTimeoutOrNull(30_000L) { signal.await(); true } == true) return
+        }
+    }
     override fun isRunning(): Boolean = controller?.isRunning == true
 
     override suspend fun start(
@@ -95,13 +103,17 @@ class XrayVpnEngine(
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)
 
             // 3. 启动内核（把 TUN fd 交给它）
+            val signal = kotlinx.coroutines.CompletableDeferred<Unit>()
+            stopped = signal
             val ctrl = Libv2ray.newCoreController(object : CoreCallbackHandler {
                 override fun onEmitStatus(code: Long, message: String?): Long {
-                    Log.i(TAG, "core status: $code")
                     return 0
                 }
 
-                override fun shutdown(): Long = 0
+                override fun shutdown(): Long {
+                    signal.complete(Unit)
+                    return 0
+                }
                 override fun startup(): Long = 0
             })
 
@@ -141,6 +153,7 @@ class XrayVpnEngine(
     override suspend fun stop() = withContext(Dispatchers.IO) {
         _state.value = VpnState.Disconnecting
         runCatching { controller?.stopLoop() }
+        stopped.complete(Unit)
         controller = null
         _health.value = VpnHealth()
         _state.value = VpnState.Disconnected

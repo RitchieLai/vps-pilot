@@ -149,6 +149,11 @@ interface VpnEngine {
     /** 检查当前是否运行中 */
     fun isRunning(): Boolean
 
+    /** Implementations may use native stop events to avoid frequent checks. */
+    suspend fun awaitTermination() {
+        while (isRunning()) kotlinx.coroutines.delay(30_000L)
+    }
+
     /**
      * 独立测试某个节点的连通性。
      *
@@ -214,4 +219,12 @@ fun VpnState.connectionLabel(): String = when (this) {
     is VpnState.Reconnecting -> uiText("重连中…", "Reconnecting…")
     VpnState.Disconnecting -> uiText("断开中…", "Disconnecting…")
     is VpnState.Error -> uiText("连接失败", "Connection failed")
+}
+
+object DirectAppPolicy {
+    const val KEY = "direct_packages"
+    fun select(rules: Boolean, lockdown: Boolean, packages: Set<String>, own: String): Set<String> =
+        if (!rules || lockdown) emptySet() else packages.filterTo(mutableSetOf()) {
+            it != own && it.isNotBlank() && it != "android"
+        }
 }

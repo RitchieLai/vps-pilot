@@ -46,7 +46,8 @@ class VpsPilotVpnService : VpnService() {
         failure.value = null
         val id = intent.getLongExtra("nodeId", -1)
         activeId.value = id
-        val rules = getSharedPreferences("vpn_route", 0).getBoolean("rules", true)
+        val prefs = getSharedPreferences("vpn_route", 0)
+        val rules = prefs.getBoolean("rules", true)
         val mode = if (rules) com.vpspilot.core.model.RouteMode.Rules else com.vpspilot.core.model.RouteMode.Global
         task = scope.launch {
             try {
@@ -57,7 +58,19 @@ class VpsPilotVpnService : VpnService() {
                     .addAddress("10.10.0.2", 32).addRoute("0.0.0.0", 0)
                     .addAddress("fd00:1::2", 128).addRoute("::", 0)
                     .addDnsServer("1.1.1.1").addDnsServer("8.8.8.8")
+                    .setMetered(false) // inherit the cost of the underlying network
                     .addDisallowedApplication(packageName)
+                val direct = com.vpspilot.core.model.DirectAppPolicy.select(
+                    rules, isLockdownEnabled,
+                    prefs.getStringSet(com.vpspilot.core.model.DirectAppPolicy.KEY, emptySet()).orEmpty(), packageName
+                )
+                for (pkg in direct) {
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                        // An uninstalled app must not prevent VPN startup.
+                    }
+                }
                 val descriptor = checkNotNull(builder.establish())
                 tun = descriptor
                 tunFd.value = descriptor.fd
@@ -66,7 +79,7 @@ class VpsPilotVpnService : VpnService() {
                     return@launch
                 }
                 updateNotification(if (rules) uiText("系统 VPN 已启动 · 规则代理", "VPN active · Rules") else uiText("系统 VPN 已启动 · 全局代理", "VPN active · Global"))
-                while (engine.isRunning()) delay(1500)
+                engine.awaitTermination()
                 failure.value = uiText("内核已停止", "Core stopped")
             } catch (e: CancellationException) {
                 throw e

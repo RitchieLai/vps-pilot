@@ -171,9 +171,10 @@ fun VpnScreen(
                         label = { Text(if (useRules) uiText("规则代理", "Rules") else uiText("全局代理", "Global")) }
                     )
                 }
+                if (rules.value) DirectAppPicker(prefs, locked)
             }
             Text(
-                (if (rules.value) uiText("名单内域名及 VPN DNS 走代理，其余直连", "Listed domains and VPN DNS use the proxy. Other traffic goes direct.") else uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")) +
+                (if (rules.value) uiText("直连应用绕过 VPN。其余应用按域名分流，VPN DNS 走代理", "Direct apps bypass VPN. Other apps use domain rules and proxied VPN DNS.") else uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")) +
                     (if (locked) uiText(" · 断开后可切换", " · Disconnect to switch") else ""),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = Spacing.xl).padding(bottom = 8.dp)

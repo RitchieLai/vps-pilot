@@ -33,6 +33,25 @@ class XrayConfigBuilderTest {
         }
     }
 
+    @Test fun bypassIsExplicitAndRulesOnly() {
+        val policy = com.vpspilot.core.model.DirectAppPolicy
+        val chosen = setOf("com.tencent.mm", "android", "", "com.vpspilot")
+        assertEquals(setOf("com.tencent.mm"), policy.select(true, false, chosen, "com.vpspilot"))
+        assertTrue(policy.select(false, false, chosen, "com.vpspilot").isEmpty())
+        assertTrue(policy.select(true, true, chosen, "com.vpspilot").isEmpty())
+        assertTrue(policy.select(true, false, emptySet(), "com.vpspilot").isEmpty())
+    }
+
+    @Test fun domesticHostExceptionsNeverApplyToGlobalOrProbe() {
+        val n = vlessRealityNode()
+        val rules = XrayConfigBuilder.buildForNode(n, "fixture", 10808, systemTun = true, proxyDomains = listOf("youtube.com"))
+        assertTrue(rules.contains("domain:qq.com") && rules.contains("domain:qpic.cn"))
+        assertTrue(rules.contains("domain:youtube.com"))
+        for (tun in listOf(true, false)) {
+            assertFalse(XrayConfigBuilder.buildForNode(n, "fixture", 10808, systemTun = tun).contains("domainsExcluded"))
+        }
+    }
+
     private fun vlessRealityNode() = ProxyNode(
         name = "测试节点",
         protocol = NodeProtocol.VLESS,
