@@ -271,6 +271,7 @@ private fun DashboardContent(
                 state = state,
                 isTesting = state.isTestingSites,
                 onRetest = { onEvent(DashboardEvent.RetestSites) },
+                onSingle = { onEvent(DashboardEvent.RetestSite(it)) },
                 onSites = { onEvent(DashboardEvent.Sites(it)) }
             )
         }

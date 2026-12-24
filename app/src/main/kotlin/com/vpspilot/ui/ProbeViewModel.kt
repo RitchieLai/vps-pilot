@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 data class ProbeState(
     val rows: Map<String, Map<String, Int?>> = emptyMap(),
     val message: String = uiText("测试所有 VLESS / HY2 节点，可能消耗移动数据。", "Tests all VLESS / HY2 nodes. Mobile data may be used."),
-    val running: Boolean = false
+    val running: Boolean = false,
+    val activeSite: String? = null
 )
 
 @HiltViewModel
@@ -32,10 +33,13 @@ class ProbeViewModel @Inject constructor(
         "GitHub" to "https://github.com/robots.txt",
         "ChatGPT" to "https://chatgpt.com/robots.txt",
         "Gemini" to "https://gemini.google.com/robots.txt",
-        "YouTube" to "https://www.youtube.com/robots.txt"
+        "YouTube" to "https://www.youtube.com/robots.txt",
+        "X" to "https://x.com/"
     )
     private val prefs = context.getSharedPreferences("latency_sites", 0)
-    private fun resolve(names: List<String>) = names.filter { it.isNotBlank() }.associateWith {
+    private fun resolve(names: List<String>) = names.filter { it.isNotBlank() }.map {
+        if (it.removePrefix("www.") in setOf("x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com")) "X" else it
+    }.associateWith {
         defaults[it] ?: "https://$it/"
     }
     private val selection = androidx.compose.runtime.mutableStateOf(
@@ -43,67 +47,84 @@ class ProbeViewModel @Inject constructor(
     val sites get() = selection.value
     fun saveSites(names: List<String>) {
         pauseDashboard()
-        lastKey = null
         prefs.edit().putString("names", names.joinToString("|")).apply()
         selection.value = resolve(names)
-        current.value = ProbeState(message = "")
+        values = values.filterKeys { it in sites }
+        current.value = current.value.copy(rows = current.value.rows.mapValues { values })
     }
     private val current = MutableStateFlow(ProbeState())
     val state = current.asStateFlow()
     private var job: Job? = null
-
-    private var lastKey: Pair<Long?, Long?>? = null
-    private var completedAt = 0L
     private var generation = 0L
-    private var runningKey: Pair<Long?, Long?>? = null
+    private var key: Pair<Long?, Long?>? = null
+    private var values = emptyMap<String, Int?>()
+    private val queue = linkedSetOf<String>()
 
     fun pauseDashboard() {
         generation++
         job?.cancel()
         job = null
-        current.value = current.value.copy(running = false)
+        queue.clear()
+        current.value = current.value.copy(running = false, activeSite = null)
     }
 
-    fun dashboard(preferred: Long?, network: Long?, manual: Boolean = false) {
+    fun dashboard(preferred: Long?, session: Long?, manual: Boolean = false, single: String? = null) {
+        val next = preferred to session
+        if (next != key) {
+            pauseDashboard()
+            key = next
+            values = emptyMap()
+            current.value = ProbeState(message = uiText("点击按钮测试单个网站", "Tap a site to test"))
+        }
         if (sites.isEmpty()) {
             current.value = ProbeState(message = uiText("点 ＋ 添加网站", "Tap + to add a website"))
             return
         }
-        val key = preferred to network
-        if (job?.isActive == true && runningKey == key) return
-        if (!manual && key == lastKey && android.os.SystemClock.elapsedRealtime() - completedAt < 120_000L) return
-        job?.cancel()
+        if (single != null) {
+            if (single !in sites || single == current.value.activeSite) return
+            val rest = queue.toList()
+            queue.clear()
+            queue.add(single)
+            queue.addAll(rest)
+        } else if (manual || session != null) {
+            queue.addAll(sites.keys.filter { (manual || it !in values) && it != current.value.activeSite })
+        }
+        if (queue.isEmpty() || job?.isActive == true) return
         val token = ++generation
-        runningKey = key
-        lastKey = null
         job = viewModelScope.launch {
-            current.value = ProbeState(running = true, message = uiText("读取节点…", "Loading nodes…"))
+            current.value = current.value.copy(running = true, activeSite = queue.first())
             try {
                 val nodes = repo.allNodes().filter { it.protocol.isImplemented }
                 ensureActive()
-                val node = nodes.firstOrNull { it.id == preferred } ?: nodes.firstOrNull()
+                val node = nodes.firstOrNull { it.id == preferred } ?: nodes.firstOrNull().takeIf { session == null }
                 if (node == null) {
-                    current.value = ProbeState(message = uiText("请先添加 VLESS / HY2 节点", "Add a VLESS / HY2 node first"))
+                    current.value = ProbeState(message = uiText("请选择可用节点", "Select an available node"))
                     return@launch
                 }
                 val credentials = repo.credentialResolver()
-                var values = emptyMap<String, Int?>()
-                current.value = ProbeState(message = node.name, running = true)
-                for ((name, url) in sites) {
+                while (queue.isNotEmpty()) {
                     ensureActive()
-                    val ms = engine.testNodeLatency(node, credentials, url)?.takeIf { it.success }?.latencyMs
+                    val name = queue.first()
+                    queue.remove(name)
+                    val url = sites[name] ?: continue
+                    current.value = ProbeState(mapOf(node.name to values), node.name, true, name)
+                    val ms = try {
+                        engine.testNodeLatency(node, credentials, url)?.takeIf { it.success }?.latencyMs
+                    } catch (e: CancellationException) { throw e }
+                      catch (_: Exception) { null }
                     ensureActive()
                     values = values + (name to ms)
                     current.value = ProbeState(mapOf(node.name to values), node.name, true)
                 }
-                lastKey = key
-                completedAt = android.os.SystemClock.elapsedRealtime()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 if (token == generation) current.value = current.value.copy(message = uiText("无法读取节点或凭据", "Cannot load nodes or credentials"))
             } finally {
-                if (token == generation) current.value = current.value.copy(running = false)
+                if (token == generation) {
+                    queue.clear()
+                    current.value = current.value.copy(running = false, activeSite = null)
+                }
             }
         }
     }

@@ -19,6 +19,7 @@ data class DashboardUiState(
     val isRefreshing: Boolean = false,
 
     /** 是否正在测试网站延迟 */
+    val activeSite: String? = null,
     val isTestingSites: Boolean = false,
     val probeLabel: String = "",
     val results: Map<String, Int?> = emptyMap(),
@@ -62,6 +63,7 @@ sealed interface DashboardEvent {
     data object ToggleVpnConnection : DashboardEvent
 
     /** 重新测试网站延迟 */
+    data class RetestSite(val name: String) : DashboardEvent
     data object RetestSites : DashboardEvent
 
     /** 快捷操作：打开 SSH 终端 */

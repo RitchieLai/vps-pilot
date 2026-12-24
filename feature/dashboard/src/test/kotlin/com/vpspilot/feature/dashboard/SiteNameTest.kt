@@ -9,6 +9,12 @@ class SiteNameTest {
         assertEquals("www.apple.com", siteName(" https://www.Apple.com/path?key=abc#test "))
         assertEquals("example.com", siteName("example.com"))
     }
+    @Test fun xUsesBuiltInMark() {
+        for (url in listOf("x.com", "https://www.x.com/home", "twitter.com", "mobile.x.com")) {
+            assertEquals("X", siteName(url))
+        }
+        assertEquals("examplex.com", siteName("examplex.com"))
+    }
     @Test fun restoreDefaults() {
         assertEquals("Google", siteName("google.com"))
         assertEquals("GitHub", siteName("https://www.github.com"))

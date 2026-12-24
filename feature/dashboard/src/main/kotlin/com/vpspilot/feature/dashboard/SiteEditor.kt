@@ -31,6 +31,7 @@ internal fun siteName(raw: String): String? {
         !host.matches(Regex("([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z][a-z0-9-]{1,62}")) ||
         host.substringAfterLast('.') in setOf("local", "localhost", "internal", "lan")) return null
     return when (host.removePrefix("www.")) {
+        "x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com" -> "X"
         "google.com" -> "Google"
         "github.com" -> "GitHub"
         "chatgpt.com" -> "ChatGPT"

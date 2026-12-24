@@ -150,7 +150,7 @@ private fun TrafficPlot(samples: List<TrafficSample>) {
 }
 
 @Composable
-fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () -> Unit, onSites: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () -> Unit, onSingle: (String) -> Unit, onSites: (List<String>) -> Unit, modifier: Modifier = Modifier) {
     var edit by rememberSaveable { mutableStateOf(0) }
     if (edit != 0) SiteEditor(state.targets, edit == 1, { edit = 0 }) {
         edit = 0
@@ -190,13 +190,24 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if ('.' in name) RemoteMark(name) else SiteMark(name)
                                     Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    Spacer(Modifier.fillMaxWidth(.75f).height(1.dp).background(ink.copy(.13f)))
-                                    Text(when {
-                                        ms != null -> "$ms ms"
-                                        name in state.results -> uiText("失败", "Failed")
-                                        isTesting -> "…"
-                                        else -> "—"
-                                    }, color = tint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    val busy = state.activeSite == name
+                                    Surface(
+                                        onClick = { onSingle(name) },
+                                        enabled = !busy,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = tint.copy(alpha = .12f),
+                                        contentColor = tint
+                                    ) {
+                                        Box(Modifier.padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                                            if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                            else Text(when {
+                                                ms != null -> "$ms ms"
+                                                name in state.results -> uiText("重试", "Retry")
+                                                else -> uiText("测试", "Test")
+                                            }, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        }
+                                    }
                                 }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

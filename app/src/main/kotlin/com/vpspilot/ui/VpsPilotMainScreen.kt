@@ -167,14 +167,13 @@ fun VpsPilotMainScreen(
                 val probeVm: ProbeViewModel = hiltViewModel()
                 val probe by probeVm.state.collectAsStateWithLifecycle()
                 val preferred = activeId ?: selectedNode
-                val retest: (Boolean) -> Unit = { manual ->
-                    val network = context.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork
-                    probeVm.dashboard(preferred, network?.networkHandle, manual)
+                val session = (liveVpn as? com.vpspilot.core.model.VpnState.Connected)?.connectedSince
+                fun retest(manual: Boolean, single: String? = null) {
+                    probeVm.dashboard(preferred, session, manual, single)
                 }
-                androidx.compose.runtime.LaunchedEffect(entry, preferred) {
+                androidx.compose.runtime.LaunchedEffect(entry, preferred, session) {
                     entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                         try {
-                            kotlinx.coroutines.delay(450L)
                             retest(false)
                             kotlinx.coroutines.awaitCancellation()
                         } finally {
@@ -183,7 +182,7 @@ fun VpsPilotMainScreen(
                     }
                 }
                 DashboardScreen(state = state.copy(liveVpn = liveVpn, isTestingSites = probe.running,
-                    probeLabel = probe.message, results = probe.rows.values.firstOrNull().orEmpty(),
+                    activeSite = probe.activeSite, probeLabel = probe.message, results = probe.rows.values.firstOrNull().orEmpty(),
                     targets = probeVm.sites.keys.toList()), onEvent = { event ->
                     when (event) {
                         DashboardEvent.ToggleVpnConnection -> {
@@ -193,8 +192,9 @@ fun VpsPilotMainScreen(
                         }
                         is DashboardEvent.Sites -> {
                             probeVm.saveSites(event.names)
-                            retest(true)
+                            retest(false)
                         }
+                        is DashboardEvent.RetestSite -> retest(false, event.name)
                         DashboardEvent.RetestSites -> retest(true)
                         DashboardEvent.OpenDiagnostics -> navController.navigate(TopLevelDestination.NETTEST.route)
                         DashboardEvent.OpenTerminal -> {
