@@ -93,7 +93,9 @@ class XrayVpnEngine(
             }
 
             // 2. 生成 Xray 配置文件
+            val exitPort = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
             val configJson = XrayConfigBuilder.buildForNode(
+                exitQueryPort = exitPort,
                 node = node,
                 credential = credential,
                 localSocksPort = 10808, systemTun = true,
@@ -128,7 +130,8 @@ class XrayVpnEngine(
                 _state.value = VpnState.Connected(
                     nodeName = node.name,
                     protocol = node.protocol.displayName,
-                    connectedSince = System.currentTimeMillis()
+                    connectedSince = System.currentTimeMillis(),
+                    exitQueryPort = exitPort
                 )
                 _health.value = _health.value.copy(
                     serviceRunning = tunFd >= 0,

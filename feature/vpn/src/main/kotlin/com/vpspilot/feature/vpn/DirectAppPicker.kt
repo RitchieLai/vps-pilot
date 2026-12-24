@@ -22,9 +22,10 @@ internal fun DirectAppPicker(prefs: SharedPreferences, locked: Boolean) {
     val context = LocalContext.current
     var saved by remember { mutableStateOf(prefs.getStringSet(DirectAppPolicy.KEY, emptySet()).orEmpty().toSet()) }
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, enabled = !locked) {
-        Text(uiText("应用直连", "Bypass") + " (" + saved.size + ")")
-    }
+    FilterChip(
+        selected = false, enabled = !locked, onClick = { open = true },
+        label = { Text(uiText("应用直连", "Bypass")) }
+    )
     if (!open || locked) return
     var draft by remember { mutableStateOf(saved) }
     var query by remember { mutableStateOf("") }

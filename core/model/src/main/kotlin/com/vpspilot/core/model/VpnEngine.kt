@@ -23,7 +23,8 @@ sealed interface VpnState {
         val nodeName: String,
         val protocol: String,
         val exitIp: String? = null,
-        val connectedSince: Long = 0L
+        val connectedSince: Long = 0L,
+        val exitQueryPort: Int? = null
     ) : VpnState
 
     /** 重连中（网络切换等原因） */

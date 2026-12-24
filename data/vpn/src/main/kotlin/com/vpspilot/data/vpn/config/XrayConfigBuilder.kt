@@ -40,12 +40,18 @@ object XrayConfigBuilder {
         localSocksPort: Int,
         logLevel: String = "warning",
         systemTun: Boolean = false,
-        proxyDomains: List<String>? = null
+        proxyDomains: List<String>? = null,
+        exitQueryPort: Int? = null
     ): String {
         return buildString {
             append("{")
             append("\"log\":{\"loglevel\":\"").append(logLevel).append("\"},")
 
+            // One fixed HTTPS destination only. No general-purpose local proxy.
+            val exitInbound = exitQueryPort?.let { port ->
+                require(systemTun && port in 1024..65535)
+                """,{"tag":"pilot-exit","listen":"127.0.0.1","port":$port,"protocol":"tunnel","settings":{"rewriteAddress":"ipwho.is","rewritePort":443,"allowedNetwork":"tcp"}}"""
+            }.orEmpty()
             if (proxyDomains != null) {
                 require(systemTun && proxyDomains.isNotEmpty())
                 val safe = Regex("[a-z0-9.-]+")
@@ -53,12 +59,13 @@ object XrayConfigBuilder {
                     require(safe.matches(it))
                     "\"domain:$it\""
                 }
-                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}],""")
+                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}$exitInbound],""")
                 append(""""routing":{"domainStrategy":"AsIs","rules":[""")
+                if (exitQueryPort != null) append("""{"type":"field","inboundTag":["pilot-exit"],"outboundTag":"proxy"},""")
                 append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
                 append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}]},""")
             } else if (systemTun) {
-                append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}],""".trimStart())
+                append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}$exitInbound],""".trimStart())
             } else {
             // 本地 SOCKS 入站
             append("\"inbounds\":[{")

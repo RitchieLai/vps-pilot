@@ -29,9 +29,28 @@ private val ipClient by lazy {
     OkHttpClient.Builder().followRedirects(false).callTimeout(8, TimeUnit.SECONDS).build()
 }
 
-private fun queryExit(): ExitInfo {
-    val request = Request.Builder().url("https://ipwho.is/").build()
-    return ipClient.newCall(request).execute().use { response ->
+private fun queryExit(vpn: VpnState): ExitInfo {
+    val client: OkHttpClient
+    val request: Request
+    if (vpn is VpnState.Connected) {
+        val port = requireNotNull(vpn.exitQueryPort)
+        // Keep TLS hostname verification and SNI, but dial only this session's loopback tunnel.
+        client = OkHttpClient.Builder().proxy(java.net.Proxy.NO_PROXY)
+            .dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<java.net.InetAddress> {
+                    check(hostname == "ipwho.is")
+                    return listOf(java.net.InetAddress.getByName("127.0.0.1"))
+                }
+            }).followRedirects(false).retryOnConnectionFailure(false)
+            .callTimeout(10, TimeUnit.SECONDS).build()
+        request = Request.Builder().url("https://ipwho.is:$port/").header("Host", "ipwho.is")
+            .header("Connection", "close").build()
+    } else {
+        check(vpn == VpnState.Disconnected || vpn is VpnState.Error)
+        client = ipClient
+        request = Request.Builder().url("https://ipwho.is/").build()
+    }
+    return client.newCall(request).execute().use { response ->
         check(response.isSuccessful && !response.body.source().request(65537L))
         val json = JSONObject(response.body.string())
         check(json.optBoolean("success"))
@@ -48,12 +67,14 @@ private fun queryExit(): ExitInfo {
 
 @Composable
 internal fun rememberIpPanel(vpn: VpnState): @Composable () -> Unit = key(vpn) {
-    var revision by remember { mutableStateOf(0) }
-    var pending by remember { mutableStateOf(false) }
+    val connected = vpn is VpnState.Connected
+    val ready = connected || vpn == VpnState.Disconnected || vpn is VpnState.Error
+    var revision by remember { mutableStateOf(if (connected) 1 else 0) }
+    var pending by remember { mutableStateOf(connected) }
     var result by remember { mutableStateOf<ExitInfo?>(null) }
     LaunchedEffect(revision) {
         if (revision > 0) {
-            result = withContext(Dispatchers.IO) { runCatching { queryExit() }.getOrNull() }
+            result = withContext(Dispatchers.IO) { runCatching { queryExit(vpn) }.getOrNull() }
             pending = false
         }
     }
@@ -63,17 +84,17 @@ internal fun rememberIpPanel(vpn: VpnState): @Composable () -> Unit = key(vpn) {
         revision++
         Unit
     }
-    val panel: @Composable () -> Unit = { IpInfoCard(result, pending, revision, refresh) }
+    val panel: @Composable () -> Unit = { IpInfoCard(result, pending, revision, refresh, connected, ready) }
     panel
 }
 
 @Composable
-private fun IpInfoCard(result: ExitInfo?, pending: Boolean, revision: Int, refresh: () -> Unit) {
+private fun IpInfoCard(result: ExitInfo?, pending: Boolean, revision: Int, refresh: () -> Unit, connected: Boolean, ready: Boolean) {
     var visible by remember(result) { mutableStateOf(false) }
     VpsCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PanelTitle(Icons.Outlined.LocationOn, Color(0xFF438BFA), uiText("IP 信息", "IP information")) {
-                IconButton(enabled = !pending, onClick = refresh) {
+                IconButton(enabled = ready && !pending, onClick = refresh) {
                     if (pending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Outlined.Refresh, uiText("刷新 IP", "Refresh IP"))
                 }
@@ -82,7 +103,9 @@ private fun IpInfoCard(result: ExitInfo?, pending: Boolean, revision: Int, refre
             val data = result
             if (data == null) {
                 Text(when {
-                    pending -> uiText("查询中…", "Checking…")
+                    !ready -> uiText("等待 VPN 状态更新…", "Waiting for VPN…")
+                    pending -> uiText("正在查询 VPN 出口…", "Checking VPN exit…").takeIf { connected } ?: uiText("查询中…", "Checking…")
+                    connected -> uiText("VPN 出口查询失败，请刷新重试", "VPN exit lookup failed. Tap refresh to retry.")
                     revision > 0 -> uiText("查询失败，请点刷新重试", "Lookup failed. Tap refresh to retry.")
                     else -> uiText("点刷新，通过 ipwho.is 查询本机 Pilot 出口。", "Tap refresh to check Pilot’s public IP via ipwho.is.")
                 }, style = MaterialTheme.typography.bodyMedium)
@@ -105,7 +128,7 @@ private fun IpInfoCard(result: ExitInfo?, pending: Boolean, revision: Int, refre
                 IpField("ASN", data.asn)
                 IpField(uiText("组织", "Organization"), data.org)
                 IpField(uiText("时区", "Time zone"), data.zone)
-                Text(uiText("本机 Pilot 出口 · ", "Pilot app egress · ") + data.stamp + " · ipwho.is",
+                Text((if (connected) uiText("VPN 出口 · ", "VPN exit · ") else uiText("本机 Pilot 出口 · ", "Pilot app egress · ")) + data.stamp + " · ipwho.is",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

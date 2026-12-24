@@ -18,6 +18,19 @@ import com.vpspilot.data.vpn.imports.*
  */
 class XrayConfigBuilderTest {
 
+    @Test fun exitLookupIsFixedAndRoutedThroughNode() {
+        val node = vlessRealityNode()
+        for (domains in listOf(null, listOf("example.org"))) {
+            val config = XrayConfigBuilder.buildForNode(node, "fixture", 10808, systemTun = true,
+                proxyDomains = domains, exitQueryPort = 41234)
+            assertTrue(config.contains(""""listen":"127.0.0.1","port":41234"""))
+            assertTrue(config.contains(""""rewriteAddress":"ipwho.is","rewritePort":443"""))
+            if (domains != null) assertTrue(config.contains(""""inboundTag":["pilot-exit"],"outboundTag":"proxy""""))
+            else assertFalse(config.contains("freedom"))
+        }
+        assertFalse(XrayConfigBuilder.buildForNode(node, "fixture", 10808).contains("pilot-exit"))
+    }
+
     @Test fun rulesAreOptInForTunAndNeverAffectProbes() {
         val node = vlessRealityNode()
         val rules = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = true,
