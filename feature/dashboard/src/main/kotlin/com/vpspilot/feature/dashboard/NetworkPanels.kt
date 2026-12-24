@@ -190,15 +190,7 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                 Column(Modifier.weight(1f).background(ink.copy(.075f), RoundedCornerShape(11.dp))
                                     .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    when (name) {
-                                        "YouTube" -> Icon(Icons.Outlined.SmartDisplay, null, Modifier.size(28.dp), Color(0xFFEE482B))
-                                        "Gemini" -> Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(28.dp), blue)
-                                        "ChatGPT" -> Icon(Icons.Outlined.Hub, null, Modifier.size(28.dp), Color(0xFF18A889))
-                                        else -> Box(Modifier.size(28.dp).background(if (name == "Google") blue else Color(0xFF282935), CircleShape), contentAlignment = Alignment.Center) {
-                                            Text(if (name == "GitHub") "GH" else name.take(1), color = Color.White,
-                                                fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
+                                    SiteMark(name)
                                     Text(name, color = ink, fontSize = 12.sp)
                                     Spacer(Modifier.fillMaxWidth(.75f).height(1.dp).background(ink.copy(.13f)))
                                     Text(when {
