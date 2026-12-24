@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -177,10 +178,14 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
             }
             Text(state.probeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = (maxWidth.value / (73f * LocalDensity.current.fontScale)).toInt().coerceIn(1, 4)
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val capacity = ((maxWidth.value + 5f) / (48f * scale + 5f)).toInt().coerceIn(1, 6)
+                // Balance six sites into two equal rows when one row would truncate labels.
+                val columns = if (state.targets.size == 6 && capacity in 3..5) 3 else capacity
+                val tileWidth = minOf((maxWidth - 5.dp * (columns - 1)) / columns, (68f * scale).dp)
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     state.targets.chunked(columns).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
                             row.forEach { name ->
                                 val ms = state.results[name]
                                 val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -190,42 +195,40 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     ms >= 200 -> Color(0xFFCE8614)
                                     else -> Color(0xFF289B55)
                                 }
-                                Column(Modifier.weight(1f).background(ink.copy(.075f), RoundedCornerShape(11.dp))
-                                    .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                val busy = state.activeSite == name
+                                val shape = RoundedCornerShape(9.dp)
+                                Column(
+                                    Modifier.width(tileWidth).clip(shape).background(ink.copy(.065f))
+                                        .clickable(enabled = !busy, role = Role.Button,
+                                            onClickLabel = uiText("重新测量 $name", "Retest $name")) { onSingle(name) }
+                                        .padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                     if ('.' in name) RemoteMark(name) else SiteMark(name)
-                                    Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    val busy = state.activeSite == name
-                                    // Keep a full 48dp touch target around the smaller visible result.
+                                    Text(name.removePrefix("www."), color = ink, fontSize = 10.sp, lineHeight = 13.sp,
+                                        letterSpacing = 0.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Box(
-                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                                            .clickable(enabled = !busy, role = Role.Button,
-                                                onClickLabel = uiText("重新测量 $name", "Retest $name")) { onSingle(name) }
-                                            .height(48.dp),
+                                        Modifier.width(42.dp).height(20.dp)
+                                            .background(tint.copy(alpha = .13f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 2.dp),
                                         contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxWidth(.60f).height(20.dp)
-                                                .background(tint.copy(alpha = .13f), RoundedCornerShape(6.dp))
-                                                .padding(horizontal = 2.dp),
-                                            contentAlignment = Alignment.Center
                                         ) {
-                                            if (busy) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
-                                            else BasicText(
-                                                text = when {
-                                                    ms != null -> "${ms}ms"
-                                                    name in state.results -> uiText("超时", "Timeout")
-                                                    else -> "—"
-                                                },
-                                                style = TextStyle(color = tint, fontWeight = FontWeight.SemiBold),
-                                                maxLines = 1, softWrap = false,
-                                                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = .5.sp)
-                                            )
-                                        }
+                                        if (busy) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+                                        else BasicText(
+                                            text = when {
+                                                ms != null -> "${ms}ms"
+                                                name in state.results -> uiText("超时", "Timeout")
+                                                else -> "—"
+                                            },
+                                            style = TextStyle(color = tint, fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1, softWrap = false,
+                                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = .5.sp)
+                                        )
                                     }
                                 }
                             }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(columns - row.size) { Spacer(Modifier.width(tileWidth)) }
                         }
                     }
                 }
