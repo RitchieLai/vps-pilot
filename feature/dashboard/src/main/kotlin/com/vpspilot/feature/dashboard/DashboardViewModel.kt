@@ -94,7 +94,8 @@ class DashboardViewModel @Inject constructor(
                 return@collectLatest
             }
             collector.reset()
-            _state.update { it.copy(selectedServer = ServerOption(server.id, server.name, null),
+            var baseline = false
+            _state.update { it.copy(samples = if (it.selectedServer?.id == server.id) it.samples else emptyList(), selectedServer = ServerOption(server.id, server.name, null),
                 pendingKey = null, dataState = it.dataState.takeIf { previous -> previous is UiState.Success && previous.data.currentServerId == server.id } ?: UiState.Loading, isRefreshing = true) }
             try {
                 val secret = withContext(kotlinx.coroutines.Dispatchers.IO) { credentials.get(server.credentialAlias) }
@@ -125,7 +126,16 @@ class DashboardViewModel @Inject constructor(
                         is CollectResult.Failure -> return@collectLatest fail(uiText("采集失败 · ${result.error.javaClass.simpleName}", "Monitoring failed · ${result.error.javaClass.simpleName}"))
                         is CollectResult.Success -> {
                             val data = mapToDashboard(result.snapshot).copy(currentServerId = server.id, serverName = server.name)
-                            _state.update { it.copy(dataState = UiState.Success(data), isRefreshing = false) }
+                            val net = result.snapshot.network
+                            val now = System.currentTimeMillis()
+                            val sample = TrafficSample(now, net?.txBytesPerSec.takeIf { baseline },
+                                net?.rxBytesPerSec.takeIf { baseline })
+                            baseline = net != null
+                            _state.update { old ->
+                                val history = old.samples.filter { it.at in (now - 600_000L) until now }
+                                old.copy(dataState = UiState.Success(data), isRefreshing = false,
+                                    samples = (history + sample).takeLast(121))
+                            }
                         }
                     }
                     delay(maxOf(interval.millis.toLong(), 5_000L))

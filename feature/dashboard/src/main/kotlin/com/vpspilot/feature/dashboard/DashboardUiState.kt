@@ -9,6 +9,7 @@ import com.vpspilot.core.model.UiState
  * 明确区分「加载 / 成功 / 空 / 错误」，供不同状态的 UI 呈现。
  */
 data class DashboardUiState(
+    val samples: List<TrafficSample> = emptyList(),
     val liveVpn: com.vpspilot.core.model.VpnState = com.vpspilot.core.model.VpnState.Disconnected,
     val selectedServer: ServerOption? = null,
     val pendingKey: DashboardKey? = null,
@@ -74,3 +75,5 @@ sealed interface DashboardEvent {
     /** 快捷操作：查看日志 */
     data object OpenLogs : DashboardEvent
 }
+
+data class TrafficSample(val at: Long, val up: Long?, val down: Long?)

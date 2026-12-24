@@ -260,7 +260,8 @@ private fun DashboardContent(
 
         // 3. 实时网络折线图
         item {
-            if (data != null) NetworkChartCard(data = data)
+            if (data != null) NetworkChartCard(data, state.samples,
+                { onEvent(DashboardEvent.OpenTerminal) }, { onEvent(DashboardEvent.OpenLogs) })
             else PendingMetrics(uiText("实时网络", "Network"),
                 listOf(uiText("↓ 下载", "↓ Download"), uiText("↑ 上传", "↑ Upload")))
         }

@@ -54,7 +54,7 @@ import com.vpspilot.navigation.TopLevelDestination
 /**
  * 应用主界面：底部导航 + 导航图。
  *
- * 五个目的地：首页 / 服务器 / VPN / 测速 / 我的。
+ * 看板 / 服务器 / VPN / 设置。网络诊断作为二级页面。
  *
  * 各页面通过 hiltViewModel() 获取真实 ViewModel。
  */
@@ -107,10 +107,11 @@ fun VpsPilotMainScreen(
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            if (TopLevelDestination.entries.any { it.route == currentDestination?.route }) NavigationBar(
+            val tabs = TopLevelDestination.entries.filterNot { it == TopLevelDestination.NETTEST }
+            if (tabs.any { it.route == currentDestination?.route }) NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
-                TopLevelDestination.entries.forEach { destination ->
+                tabs.forEach { destination ->
                     val selected = currentDestination?.hierarchy?.any {
                         it.route == destination.route
                     } == true
@@ -244,14 +245,19 @@ fun VpsPilotMainScreen(
             composable(TopLevelDestination.NETTEST.route) {
                 val vm: ProbeViewModel = hiltViewModel()
                 val probe by vm.state.collectAsStateWithLifecycle()
-                NetTestScreen(
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
+                        Text(uiText("‹ 返回看板", "‹ Back to dashboard"))
+                    }
+                    NetTestScreen(
                     matrixNodes = probe.rows.keys.toList(),
                     matrixSites = vm.sites.keys.toList(),
                     matrixData = probe.rows,
                     message = probe.message,
                     isTesting = probe.running,
                     onStartTest = vm::toggle
-                )
+                    )
+                }
             }
             composable(TopLevelDestination.SETTINGS.route) {
                 val vm: SettingsViewModel = hiltViewModel()

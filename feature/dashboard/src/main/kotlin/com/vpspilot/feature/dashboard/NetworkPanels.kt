@@ -1,0 +1,198 @@
+package com.vpspilot.feature.dashboard
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vpspilot.core.model.DashboardData
+import com.vpspilot.core.model.uiText
+import com.vpspilot.core.ui.component.VpsCard
+import com.vpspilot.core.ui.util.formatBytes
+import com.vpspilot.core.ui.util.formatBytesPerSec
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val coral = Color(0xFFF38A60)
+private val blue = Color(0xFF438BFA)
+
+@Composable
+private fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.background(tint.copy(.12f), RoundedCornerShape(10.dp)).padding(8.dp).size(21.dp), tint)
+        Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        actions()
+    }
+}
+
+@Composable
+fun NetworkChartCard(data: DashboardData, samples: List<TrafficSample>, ssh: () -> Unit, logs: () -> Unit) {
+    val last = samples.lastOrNull()
+    VpsCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            PanelTitle(Icons.Outlined.Speed, coral, uiText("实时网络", "Live traffic")) {
+                TextButton(onClick = ssh) { Text("SSH") }
+                TextButton(onClick = logs) { Text(uiText("日志", "Logs")) }
+            }
+            TrafficPlot(samples)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(Icons.Outlined.ArrowUpward, coral, uiText("上传速度", "Upload"), rate(last?.up))
+                Stat(Icons.Outlined.CloudUpload, coral, uiText("累计上传", "Sent"), if (last?.up == null && data.totalUpload == 0L) "—" else formatBytes(data.totalUpload))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(Icons.Outlined.ArrowDownward, blue, uiText("下载速度", "Download"), rate(last?.down))
+                Stat(Icons.Outlined.CloudDownload, blue, uiText("累计下载", "Received"), if (last?.down == null && data.totalDownload == 0L) "—" else formatBytes(data.totalDownload))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat(Icons.Outlined.TrendingUp, Color(0xFF39A467), uiText("上传峰值", "Peak up"), rate(samples.mapNotNull { it.up }.maxOrNull()))
+                Stat(Icons.Outlined.TrendingDown, Color(0xFFE56062), uiText("下载峰值", "Peak down"), rate(samples.mapNotNull { it.down }.maxOrNull()))
+            }
+        }
+    }
+}
+
+private fun rate(value: Long?) = value?.let { formatBytesPerSec(it) } ?: "—"
+
+@Composable
+private fun RowScope.Stat(icon: ImageVector, color: Color, label: String, value: String) {
+    Row(Modifier.weight(1f).background(color.copy(.10f), RoundedCornerShape(12.dp)).padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (LocalDensity.current.fontScale < 1.3f) {
+            Icon(icon, null, Modifier.background(color.copy(.18f), CircleShape).padding(6.dp).size(17.dp), color)
+            Spacer(Modifier.width(7.dp))
+        }
+        Column {
+            Text(label, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(value, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TrafficPlot(samples: List<TrafficSample>) {
+    val end = samples.lastOrNull()?.at ?: return
+    val top = maxOf(1024L, samples.maxOf { maxOf(it.up ?: 0L, it.down ?: 0L) })
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val stamp = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    Column(Modifier.fillMaxWidth().background(ink.copy(.055f), RoundedCornerShape(12.dp)).padding(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(uiText("VPS · 10 分钟", "VPS · 10 min"), fontSize = 12.sp)
+            Text(uiText("● 上传", "● Up"), color = coral, fontSize = 12.sp)
+            Text(uiText("● 下载", "● Down"), color = blue, fontSize = 12.sp)
+        }
+        Row {
+            Column(Modifier.height(110.dp).padding(end = 5.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                listOf(rate(top), rate(top / 2), "0").forEach { Text(it, fontSize = 10.sp, color = ink) }
+            }
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        for (i in 0..4) {
+                            val x = w * i / 4
+                            val y = h * i / 4
+                            drawLine(ink.copy(.14f), Offset(x, 0f), Offset(x, h))
+                            drawLine(ink.copy(.14f), Offset(0f, y), Offset(w, y))
+                        }
+                        fun series(color: Color, select: (TrafficSample) -> Long?) {
+                            var prev: Offset? = null
+                            for (s in samples) {
+                                val p = select(s)?.let { Offset(w * (1f - (end - s.at) / 600000f), h * (1f - it.toFloat() / top)) }
+                                if (p != null) {
+                                    prev?.let { drawLine(color, it, p, 1.7.dp.toPx()) }
+                                    drawCircle(color, 1.6.dp.toPx(), p)
+                                }
+                                prev = p
+                            }
+                        }
+                        series(coral) { it.up }
+                        series(blue) { it.down }
+                    }
+                    if (samples.none { it.up != null || it.down != null }) Text(uiText("等待采样", "Sampling…"), fontSize = 12.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    for (i in 2 downTo 0) Text(stamp.format(Date(end - i * 300000L)), color = ink, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () -> Unit, modifier: Modifier = Modifier) {
+    var count by rememberSaveable { mutableStateOf(4) }
+    VpsCard(modifier = modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelTitle(Icons.Outlined.Wifi, blue, uiText("常用网站延迟", "Website latency")) {
+                IconButton(onClick = { count-- }, enabled = count > 2) {
+                    Icon(Icons.Outlined.Remove, uiText("减少列数", "Fewer columns"))
+                }
+                IconButton(onClick = { count++ }, enabled = count < 4) {
+                    Icon(Icons.Outlined.Add, uiText("增加列数", "More columns"))
+                }
+                IconButton(onClick = onRetest, enabled = !isTesting) {
+                    if (isTesting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Outlined.Refresh, uiText("刷新延迟", "Refresh latency"))
+                }
+            }
+            Text(state.probeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = (maxWidth.value / (73f * LocalDensity.current.fontScale)).toInt().coerceIn(1, count)
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    state.targets.chunked(columns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            row.forEach { name ->
+                                val ms = state.results[name]
+                                val ink = MaterialTheme.colorScheme.onSurfaceVariant
+                                val tint = when {
+                                    name !in state.results -> ink
+                                    ms == null || ms > 500 -> MaterialTheme.colorScheme.error
+                                    ms >= 200 -> Color(0xFFCE8614)
+                                    else -> Color(0xFF289B55)
+                                }
+                                Column(Modifier.weight(1f).background(ink.copy(.075f), RoundedCornerShape(11.dp))
+                                    .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    when (name) {
+                                        "YouTube" -> Icon(Icons.Outlined.SmartDisplay, null, Modifier.size(28.dp), Color(0xFFEE482B))
+                                        "Gemini" -> Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(28.dp), blue)
+                                        "ChatGPT" -> Icon(Icons.Outlined.Hub, null, Modifier.size(28.dp), Color(0xFF18A889))
+                                        else -> Box(Modifier.size(28.dp).background(if (name == "Google") blue else Color(0xFF282935), CircleShape), contentAlignment = Alignment.Center) {
+                                            Text(if (name == "GitHub") "GH" else name.take(1), color = Color.White,
+                                                fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(name, color = ink, fontSize = 12.sp)
+                                    Spacer(Modifier.fillMaxWidth(.75f).height(1.dp).background(ink.copy(.13f)))
+                                    Text(when {
+                                        ms != null -> "$ms ms"
+                                        name in state.results -> uiText("失败", "Failed")
+                                        isTesting -> "…"
+                                        else -> "—"
+                                    }, color = tint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
