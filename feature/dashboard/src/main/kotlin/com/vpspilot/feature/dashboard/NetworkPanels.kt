@@ -1,6 +1,11 @@
 package com.vpspilot.feature.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -191,21 +196,31 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     if ('.' in name) RemoteMark(name) else SiteMark(name)
                                     Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     val busy = state.activeSite == name
-                                    Surface(
-                                        onClick = { onSingle(name) },
-                                        enabled = !busy,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 48.dp),
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = tint.copy(alpha = .12f),
-                                        contentColor = tint
+                                    // Keep a full 48dp touch target around the smaller visible result.
+                                    Box(
+                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                                            .clickable(enabled = !busy, role = Role.Button,
+                                                onClickLabel = uiText("重新测量 $name", "Retest $name")) { onSingle(name) }
+                                            .height(48.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(Modifier.padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
-                                            if (busy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                                            else Text(when {
-                                                ms != null -> "$ms ms"
-                                                name in state.results -> uiText("重试", "Retry")
-                                                else -> uiText("测试", "Test")
-                                            }, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Box(
+                                            Modifier.fillMaxWidth(.60f).height(20.dp)
+                                                .background(tint.copy(alpha = .13f), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 2.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (busy) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+                                            else BasicText(
+                                                text = when {
+                                                    ms != null -> "${ms}ms"
+                                                    name in state.results -> uiText("超时", "Timeout")
+                                                    else -> "—"
+                                                },
+                                                style = TextStyle(color = tint, fontWeight = FontWeight.SemiBold),
+                                                maxLines = 1, softWrap = false,
+                                                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = .5.sp)
+                                            )
                                         }
                                     }
                                 }
