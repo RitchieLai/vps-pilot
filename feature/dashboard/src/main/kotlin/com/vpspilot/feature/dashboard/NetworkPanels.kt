@@ -42,12 +42,12 @@ internal fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: 
 }
 
 @Composable
-fun NetworkChartCard(data: DashboardData?, remote: List<TrafficSample>, local: LocalTraffic, ssh: () -> Unit, logs: () -> Unit) {
-    var preferRemote by rememberSaveable { mutableStateOf(false) }
-    val server = preferRemote && data != null
-    val samples = if (server) remote else local.samples
-    val sent = if (server) data?.totalUpload else local.sent
-    val received = if (server) data?.totalDownload else local.received
+fun NetworkChartCard(vpn: com.vpspilot.core.model.VpnState, traffic: NodeTraffic, ssh: () -> Unit, logs: () -> Unit) {
+    val session = vpn as? com.vpspilot.core.model.VpnState.Connected
+    val current = traffic.takeIf { session != null && it.session == session }
+    val samples = current?.samples.orEmpty()
+    val sent = current?.sent
+    val received = current?.received
     val last = samples.lastOrNull()
     VpsCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -57,12 +57,13 @@ fun NetworkChartCard(data: DashboardData?, remote: List<TrafficSample>, local: L
                 OutlinedButton(onClick = logs, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 9.dp)) { Text(uiText("日志 ›", "Logs ›")) }
             }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(.18f)))
-            if (data != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = !server, onClick = { preferRemote = false }, label = { Text(uiText("本机 Pilot", "Pilot app")) })
-                    FilterChip(selected = server, onClick = { preferRemote = true }, label = { Text("VPS") })
-                }
+            if (session == null) {
+                Text(uiText("VPN 未连接，连接后显示节点流量", "Connect VPN to view node traffic"),
+                    style = MaterialTheme.typography.bodyMedium)
+                return@Column
             }
+            Text(session.nodeName + uiText(" · 本次 VPN 连接", " · Current VPN session"),
+                style = MaterialTheme.typography.bodySmall)
             TrafficPlot(samples)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat(Icons.Outlined.ArrowUpward, coral, uiText("上传速度", "Upload"), rate(last?.up))
@@ -73,16 +74,9 @@ fun NetworkChartCard(data: DashboardData?, remote: List<TrafficSample>, local: L
                 Stat(Icons.Outlined.CloudDownload, blue, uiText("累计下载", "Received"), received?.let { formatBytes(it) } ?: "—")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!server) {
-                    Stat(Icons.Outlined.Link, Color(0xFF39A467), uiText("活跃连接", "Connections"), local.connections?.toString() ?: "—")
-                    Stat(Icons.Outlined.Memory, Color(0xFFE56062), uiText("应用占用", "App RSS"), local.rss?.let { formatBytes(it) } ?: "—")
-                } else {
                 Stat(Icons.Outlined.TrendingUp, Color(0xFF39A467), uiText("上传峰值", "Peak up"), rate(samples.mapNotNull { it.up }.maxOrNull()))
                 Stat(Icons.Outlined.TrendingDown, Color(0xFFE56062), uiText("下载峰值", "Peak down"), rate(samples.mapNotNull { it.down }.maxOrNull()))
-                }
             }
-            if (!server) Text(uiText("本机 Pilot · 含 VPN、SSH 和测速，流量自系统启动累计", "Pilot UID since boot · includes VPN, SSH and tests"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

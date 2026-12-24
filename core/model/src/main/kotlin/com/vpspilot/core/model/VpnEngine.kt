@@ -120,6 +120,7 @@ object AlwaysBypassApps {
  * 实现者：XrayVpnEngine（基于 libv2ray.aar）
  */
 interface VpnEngine {
+    fun readSessionTraffic(session: VpnState.Connected): VpnTraffic? = null
 
     /** 当前状态（UI 订阅这个） */
     val state: kotlinx.coroutines.flow.StateFlow<VpnState>

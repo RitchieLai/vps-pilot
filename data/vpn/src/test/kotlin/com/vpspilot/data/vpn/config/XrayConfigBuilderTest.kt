@@ -18,11 +18,21 @@ import com.vpspilot.data.vpn.imports.*
  */
 class XrayConfigBuilderTest {
 
+    @Test fun countsProxyOnlyAcrossReads() {
+        val first = com.vpspilot.data.vpn.addProxyBytes(com.vpspilot.core.model.VpnTraffic(),
+            "proxy,uplink,41;direct,downlink,900;proxy,downlink,72;")
+        val next = com.vpspilot.data.vpn.addProxyBytes(first, "proxy,uplink,2;proxy,downlink,3;")
+        assertEquals(43L, next.totalUploadBytes)
+        assertEquals(75L, next.totalDownloadBytes)
+        assertEquals(next, com.vpspilot.data.vpn.addProxyBytes(next, ""))
+    }
+
     @Test fun exitLookupIsFixedAndRoutedThroughNode() {
         val node = vlessRealityNode()
         for (domains in listOf(null, listOf("example.org"))) {
             val config = XrayConfigBuilder.buildForNode(node, "fixture", 10808, systemTun = true,
                 proxyDomains = domains, exitQueryPort = 41234)
+            assertTrue(config.contains(""""statsOutboundUplink":true,"statsOutboundDownlink":true"""))
             assertTrue(config.contains(""""listen":"127.0.0.1","port":41234"""))
             assertTrue(config.contains(""""rewriteAddress":"ipwho.is","rewritePort":443"""))
             if (domains != null) assertTrue(config.contains(""""inboundTag":["pilot-exit"],"outboundTag":"proxy""""))

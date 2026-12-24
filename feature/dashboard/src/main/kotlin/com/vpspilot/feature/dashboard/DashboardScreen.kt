@@ -261,7 +261,7 @@ private fun DashboardContent(
 
         // 3. 实时网络折线图
         item {
-            NetworkChartCard(data, state.samples, state.local,
+            NetworkChartCard(state.liveVpn, state.traffic,
                 { onEvent(DashboardEvent.OpenTerminal) }, { onEvent(DashboardEvent.OpenLogs) })
         }
 

@@ -127,6 +127,7 @@ class XrayVpnEngine(
 
             // 4. 只有内核报告运行中，才认为已连接
             if (ctrl.isRunning) {
+                _traffic.value = VpnTraffic()
                 _state.value = VpnState.Connected(
                     nodeName = node.name,
                     protocol = node.protocol.displayName,
@@ -240,15 +241,30 @@ class XrayVpnEngine(
         }
     }
 
-    /**
-     * 刷新流量统计（从内核读取）。
-     */
-    fun refreshTraffic() {
-        val ctrl = controller ?: return
-        runCatching {
-            ctrl.queryAllOutboundTrafficStats()
-            // 返回的是 JSON 字符串，解析后更新 _traffic
-            // 格式随内核版本变化，此处容错处理
+    // The native read consumes deltas, including any accumulated while off-screen.
+    @Synchronized
+    override fun readSessionTraffic(session: VpnState.Connected): VpnTraffic? {
+        val ctrl = controller ?: return null
+        if (_state.value !== session) return null
+        val raw = runCatching { ctrl.queryAllOutboundTrafficStats() }.getOrNull() ?: return null
+        val next = addProxyBytes(_traffic.value, raw)
+        if (_state.value !== session || controller !== ctrl) return null
+        _traffic.value = next
+        return next
+    }
+}
+
+internal fun addProxyBytes(previous: VpnTraffic, raw: String): VpnTraffic {
+    var up = previous.totalUploadBytes
+    var down = previous.totalDownloadBytes
+    for (record in raw.split(';')) {
+        val fields = record.split(',')
+        if (fields.size != 3 || fields[0] != "proxy") continue
+        val bytes = fields[2].toLongOrNull()?.takeIf { it > 0 } ?: continue
+        when (fields[1]) {
+            "uplink" -> up += bytes
+            "downlink" -> down += bytes
         }
     }
+    return previous.copy(totalUploadBytes = up, totalDownloadBytes = down)
 }

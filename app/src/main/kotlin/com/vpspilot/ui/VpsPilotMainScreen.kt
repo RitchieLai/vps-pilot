@@ -159,7 +159,7 @@ fun VpsPilotMainScreen(
                 androidx.compose.runtime.LaunchedEffect(entry) {
                     entry.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                         kotlinx.coroutines.coroutineScope {
-                            launch { vm.sampleLocal() }
+                            launch { vm.sampleNode() }
                             vm.monitor()
                         }
                     }

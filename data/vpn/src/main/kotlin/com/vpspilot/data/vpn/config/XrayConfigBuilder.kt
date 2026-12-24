@@ -47,6 +47,7 @@ object XrayConfigBuilder {
             append("{")
             append("\"log\":{\"loglevel\":\"").append(logLevel).append("\"},")
 
+            if (systemTun) append(""""stats":{},"policy":{"system":{"statsOutboundUplink":true,"statsOutboundDownlink":true}},""")
             // One fixed HTTPS destination only. No general-purpose local proxy.
             val exitInbound = exitQueryPort?.let { port ->
                 require(systemTun && port in 1024..65535)
