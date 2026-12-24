@@ -178,14 +178,17 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
             }
             Text(state.probeLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val capacity = ((maxWidth.value + 5f) / (48f * scale + 5f)).toInt().coerceIn(1, 6)
-                // Balance six sites into two equal rows when one row would truncate labels.
-                val columns = if (state.targets.size == 6 && capacity in 3..5) 3 else capacity
-                val tileWidth = minOf((maxWidth - 5.dp * (columns - 1)) / columns, (68f * scale).dp)
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                // Let Row divide all available space, including fractional pixel remainders.
+                val gap = if (maxWidth < 270.dp) 8.dp else 10.dp
+                val columns = when {
+                    state.targets.size == 6 -> 3
+                    state.targets.size == 4 -> 2
+                    else -> (maxWidth.value / (84f * LocalDensity.current.fontScale.coerceAtLeast(1f)))
+                        .toInt().coerceIn(2, 4)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     state.targets.chunked(columns).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                             row.forEach { name ->
                                 val ms = state.results[name]
                                 val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -196,24 +199,24 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     else -> Color(0xFF289B55)
                                 }
                                 val busy = state.activeSite == name
-                                val shape = RoundedCornerShape(9.dp)
+                                val shape = RoundedCornerShape(12.dp)
                                 Column(
-                                    Modifier.width(tileWidth).clip(shape).background(ink.copy(.065f))
+                                    Modifier.weight(1f).clip(shape).background(ink.copy(.065f))
                                         .clickable(enabled = !busy, role = Role.Button,
                                             onClickLabel = uiText("重新测量 $name", "Retest $name")) { onSingle(name) }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 9.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     if ('.' in name) RemoteMark(name) else SiteMark(name)
-                                    Text(name.removePrefix("www."), color = ink, fontSize = 10.sp, lineHeight = 13.sp,
+                                    Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, lineHeight = 16.sp,
                                         letterSpacing = 0.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Box(
-                                        Modifier.width(42.dp).height(20.dp)
+                                        Modifier.width(50.dp).height(20.dp)
                                             .background(tint.copy(alpha = .13f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 2.dp),
                                         contentAlignment = Alignment.Center
-                                        ) {
+                                    ) {
                                         if (busy) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
                                         else BasicText(
                                             text = when {
@@ -228,7 +231,7 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     }
                                 }
                             }
-                            repeat(columns - row.size) { Spacer(Modifier.width(tileWidth)) }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }

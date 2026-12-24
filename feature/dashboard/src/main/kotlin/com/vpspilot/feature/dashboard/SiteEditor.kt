@@ -127,8 +127,8 @@ internal fun RemoteMark(host: String) = key(host) {
         value = withContext(Dispatchers.IO) { runCatching { icon(dir, host) }.getOrNull() }
     }
     val image = bitmap
-    if (image != null) Image(image.asImageBitmap(), null, Modifier.size(21.dp))
-    else Box(Modifier.size(21.dp), contentAlignment = Alignment.Center) {
+    if (image != null) Image(image.asImageBitmap(), null, Modifier.size(24.dp))
+    else Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
         Text(host.removePrefix("www.").take(1).uppercase(), style = MaterialTheme.typography.titleLarge)
     }
 }

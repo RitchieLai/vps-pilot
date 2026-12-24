@@ -40,7 +40,7 @@ internal fun SiteMark(name: String) {
             else -> listOf("M4.6 11.42V6.5A5.45 5.45 0 0 1 14.77 3.78", "M8.82 13.84V5.32L13.1 2.84")
         }.map { PathParser().parsePathString(it).toPath() }
     }
-    Canvas(Modifier.size(21.dp)) {
+    Canvas(Modifier.size(24.dp)) {
         scale(size.minDimension / 24f, pivot = Offset.Zero) {
             when (name) {
                 "Google" -> {
