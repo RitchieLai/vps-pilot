@@ -75,7 +75,7 @@ class DashboardViewModel @Inject constructor(
 
     fun setRefreshInterval(value: RefreshInterval) { interval = value }
 
-    suspend fun sampleNode() = withContext(kotlinx.coroutines.Dispatchers.IO) {
+    suspend fun sampleNode(): Unit = withContext(kotlinx.coroutines.Dispatchers.IO) {
         vpn.state.collectLatest { session ->
             if (session !is com.vpspilot.core.model.VpnState.Connected) {
                 _state.update { it.copy(traffic = NodeTraffic()) }
