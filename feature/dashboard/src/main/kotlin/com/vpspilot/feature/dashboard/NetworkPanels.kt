@@ -33,7 +33,7 @@ private val coral = Color(0xFFF38A60)
 private val blue = Color(0xFF438BFA)
 
 @Composable
-private fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: @Composable RowScope.() -> Unit) {
+internal fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.background(tint.copy(.12f), RoundedCornerShape(10.dp)).padding(8.dp).size(21.dp), tint)
         Text(title, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

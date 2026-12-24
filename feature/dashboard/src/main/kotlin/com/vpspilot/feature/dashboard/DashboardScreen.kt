@@ -198,6 +198,7 @@ private fun DashboardContent(
     state: DashboardUiState,
     onEvent: (DashboardEvent) -> Unit
 ) {
+    val ipPanel = rememberIpPanel(state.liveVpn)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -273,6 +274,8 @@ private fun DashboardContent(
                 onSites = { onEvent(DashboardEvent.Sites(it)) }
             )
         }
+
+        item { ipPanel() }
 
         // 5. 快捷操作
         item {
