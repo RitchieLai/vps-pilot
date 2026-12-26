@@ -3,6 +3,12 @@ package com.vpspilot.feature.settings
 import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,8 +83,8 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = uiText("我的", "Settings"),
-                style = MaterialTheme.typography.titleLarge,
+                text = uiText("设置", "Settings"),
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(vertical = Spacing.lg)
             )
@@ -86,7 +92,7 @@ fun SettingsScreen(
 
         // 外观
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("外观", "Appearance"))
                     ThemeOptions(selected = themeMode, onSelect = onThemeChange)
@@ -96,7 +102,7 @@ fun SettingsScreen(
 
         // 安全
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("安全", "Security"))
                     SettingSwitchRow(
@@ -118,7 +124,7 @@ fun SettingsScreen(
 
         // 通知
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("通知", "Notifications"))
                     SettingSwitchRow(
@@ -134,7 +140,7 @@ fun SettingsScreen(
 
         // 告警阈值
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("告警阈值", "Alert thresholds"))
                     ThresholdSlider(
@@ -158,7 +164,7 @@ fun SettingsScreen(
 
         // 数据
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("数据", "Data"))
                     ThresholdSlider(
@@ -182,7 +188,7 @@ fun SettingsScreen(
 
         // 通用
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
                     SectionTitle(uiText("通用", "General"))
                     SettingNavRow(
@@ -207,9 +213,9 @@ fun SettingsScreen(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = Spacing.sm)
+        modifier = Modifier.semantics { heading() }.padding(start = 4.dp, bottom = Spacing.sm)
     )
 }
 
@@ -230,13 +236,14 @@ private fun ThemeOptions(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onSelect(mode) }
+                .selectable(selected = selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) })
+                .heightIn(min = 48.dp)
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
                 selected = selected == mode,
-                onClick = { onSelect(mode) }
+                onClick = null
             )
             Spacer(Modifier.width(4.dp))
             Text(
@@ -258,14 +265,15 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(Spacing.lg))
@@ -304,13 +312,15 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(Spacing.lg))
@@ -329,7 +339,7 @@ private fun SettingSwitchRow(
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

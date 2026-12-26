@@ -35,8 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.design.theme.Corners
 import com.vpspilot.core.design.theme.Spacing
-import com.vpspilot.core.design.theme.StatusBad
-import com.vpspilot.core.design.theme.StatusGood
+import com.vpspilot.core.design.theme.PilotSuccess
 import com.vpspilot.core.design.theme.usageColor
 import com.vpspilot.core.model.ServerListItem
 import com.vpspilot.core.ui.component.EmptyState
@@ -89,10 +88,10 @@ fun ServersScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = uiText("服务器", "Servers"),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (servers.isNotEmpty()) {
@@ -177,11 +176,7 @@ private fun ServerCard(
         onClick = onClick,
         shape = RoundedCornerShape(Corners.card),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(modifier = Modifier.padding(Spacing.xl)) {
             Row(
@@ -243,7 +238,7 @@ private fun ServerCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = when (server.isOnline) { true -> StatusGood; false -> StatusBad; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+                        color = when (server.isOnline) { true -> PilotSuccess; false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.onSurfaceVariant }
                     )
                     Text(
                         text = "SSH · TCP",

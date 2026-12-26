@@ -132,16 +132,20 @@ fun VpsPilotMainScreen(
                         icon = {
                             Icon(
                                 imageVector = destination.icon,
-                                contentDescription = stringResource(destination.labelRes)
+                                contentDescription = null
                             )
                         },
-                        label = { Text(stringResource(destination.labelRes)) },
+                        label = {
+                            Text(stringResource(destination.labelRes),
+                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
+                                    else androidx.compose.ui.text.font.FontWeight.Normal)
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = .11f)
                         )
                     )
                 }

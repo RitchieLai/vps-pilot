@@ -35,8 +35,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val coral = Color(0xFFF38A60)
-private val blue = Color(0xFF438BFA)
+private val coral: Color
+    @Composable get() = com.vpspilot.core.design.theme.PilotWarning
+private val blue: Color
+    @Composable get() = MaterialTheme.colorScheme.primary
 
 @Composable
 internal fun PanelTitle(icon: ImageVector, tint: Color, title: String, actions: @Composable RowScope.() -> Unit) {
@@ -91,7 +93,7 @@ private fun rate(value: Long?) = value?.let { formatBytesPerSec(it) } ?: "—"
 
 @Composable
 private fun RowScope.Stat(icon: ImageVector, color: Color, label: String, value: String) {
-    Row(Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outline.copy(.25f), RoundedCornerShape(12.dp)).background(color.copy(.075f), RoundedCornerShape(12.dp)).padding(9.dp),
+    Row(Modifier.weight(1f).background(color.copy(.075f), RoundedCornerShape(12.dp)).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (LocalDensity.current.fontScale < 1.3f) {
             Icon(icon, null, Modifier.background(color.copy(.18f), CircleShape).padding(6.dp).size(17.dp), color)
@@ -106,19 +108,21 @@ private fun RowScope.Stat(icon: ImageVector, color: Color, label: String, value:
 
 @Composable
 private fun TrafficPlot(samples: List<TrafficSample>) {
+    val uploadColor = coral
+    val downloadColor = blue
     val end = samples.lastOrNull()?.at ?: System.currentTimeMillis()
     val top = maxOf(1024L, samples.maxOfOrNull { maxOf(it.up ?: 0L, it.down ?: 0L) } ?: 0L)
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     val stamp = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    Column(Modifier.fillMaxWidth().border(1.dp, ink.copy(.20f), RoundedCornerShape(12.dp)).background(ink.copy(.045f), RoundedCornerShape(12.dp)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(ink.copy(.045f), RoundedCornerShape(12.dp)).padding(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(uiText("10 分钟", "10 min"), Modifier.background(ink.copy(.09f), CircleShape).padding(horizontal = 9.dp), fontSize = 12.sp)
-            Text(uiText("● 上传", "● Up"), color = coral, fontSize = 12.sp)
-            Text(uiText("● 下载", "● Down"), color = blue, fontSize = 12.sp)
+            Text(uiText("↑ 上传", "↑ Up"), color = coral, fontSize = 12.sp)
+            Text(uiText("↓ 下载", "↓ Down"), color = blue, fontSize = 12.sp)
         }
         Row {
             Column(Modifier.height(110.dp).padding(end = 5.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                listOf(rate(top), rate(top / 2), "0").forEach { Text(it, fontSize = 10.sp, color = ink) }
+                listOf(rate(top), rate(top / 2), "0").forEach { Text(it, fontSize = 11.sp, color = ink) }
             }
             Column(Modifier.weight(1f)) {
                 Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
@@ -142,13 +146,13 @@ private fun TrafficPlot(samples: List<TrafficSample>) {
                                 prev = p
                             }
                         }
-                        series(coral) { it.up }
-                        series(blue) { it.down }
+                        series(uploadColor) { it.up }
+                        series(downloadColor) { it.down }
                     }
                     if (samples.none { it.up != null || it.down != null }) Text(uiText("等待采样", "Sampling…"), fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    for (i in 2 downTo 0) Text(stamp.format(Date(end - i * 300000L)), color = ink, fontSize = 10.sp)
+                    for (i in 2 downTo 0) Text(stamp.format(Date(end - i * 300000L)), color = ink, fontSize = 11.sp)
                 }
             }
         }
@@ -194,9 +198,8 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                 val ink = MaterialTheme.colorScheme.onSurfaceVariant
                                 val tint = when {
                                     name !in state.results -> ink
-                                    ms == null || ms > 500 -> MaterialTheme.colorScheme.error
-                                    ms >= 200 -> Color(0xFFCE8614)
-                                    else -> Color(0xFF289B55)
+                                    ms == null -> MaterialTheme.colorScheme.error
+                                    else -> com.vpspilot.core.design.theme.pilotLatency(ms)
                                 }
                                 val busy = state.activeSite == name
                                 val shape = RoundedCornerShape(12.dp)
@@ -212,8 +215,8 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                     Text(name.removePrefix("www."), color = ink, fontSize = 12.sp, lineHeight = 16.sp,
                                         letterSpacing = 0.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Box(
-                                        Modifier.width(50.dp).height(20.dp)
-                                            .background(tint.copy(alpha = .13f), RoundedCornerShape(6.dp))
+                                        Modifier.width(58.dp).heightIn(min = 22.dp)
+                                            .background(tint.copy(alpha = .075f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 2.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -226,7 +229,7 @@ fun SiteLatencyCard(state: DashboardUiState, isTesting: Boolean, onRetest: () ->
                                             },
                                             style = TextStyle(color = tint, fontWeight = FontWeight.SemiBold),
                                             maxLines = 1, softWrap = false,
-                                            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = .5.sp)
+                                            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = .5.sp)
                                         )
                                     }
                                 }

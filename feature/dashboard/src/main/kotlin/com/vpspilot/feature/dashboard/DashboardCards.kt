@@ -41,10 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vpspilot.core.design.theme.Corners
 import com.vpspilot.core.design.theme.Spacing
-import com.vpspilot.core.design.theme.StatusBad
-import com.vpspilot.core.design.theme.StatusGood
+import com.vpspilot.core.design.theme.PilotSuccess
 import com.vpspilot.core.design.theme.StatusNeutral
-import com.vpspilot.core.design.theme.StatusWarn
+import com.vpspilot.core.design.theme.PilotWarning
 import com.vpspilot.core.model.DashboardData
 import com.vpspilot.core.model.SiteLatency
 import com.vpspilot.core.model.VpnState
@@ -78,10 +77,10 @@ fun VpnConnectionCard(
     val failed = vpnState is VpnState.Error
 
     val dotColor = when {
-        connected -> StatusGood
-        connecting -> StatusWarn
-        failed -> StatusBad
-        else -> StatusNeutral
+        connected -> PilotSuccess
+        connecting -> PilotWarning
+        failed -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val statusText = vpnState.connectionLabel()
 
@@ -94,6 +93,7 @@ fun VpnConnectionCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -109,11 +109,11 @@ fun VpnConnectionCard(
                 Surface(
                     onClick = onToggle,
                     shape = CircleShape,
-                    color = if (connected) StatusBad.copy(alpha = 0.15f)
+                    color = if (connected) MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
                     else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        if (connected) StatusBad.copy(alpha = 0.4f)
+                        if (connected) MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
                         else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                     )
                 ) {
@@ -124,7 +124,7 @@ fun VpnConnectionCard(
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
                             contentDescription = if (connected) uiText("断开", "Disconnect") else uiText("连接", "Connect"),
-                            tint = if (connected) StatusBad else MaterialTheme.colorScheme.primary,
+                            tint = if (connected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -179,7 +179,7 @@ fun VpnConnectionCard(
                 Text(
                     text = vpnState.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = StatusBad
+                    color = MaterialTheme.colorScheme.error
                 )
             } else {
                 Spacer(Modifier.height(Spacing.md))
@@ -321,10 +321,7 @@ private fun QuickActionButton(
         modifier = modifier,
         shape = RoundedCornerShape(Corners.medium),
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        )
+        border = null
     ) {
         Column(
             modifier = Modifier.padding(vertical = 14.dp, horizontal = 4.dp),
@@ -332,7 +329,7 @@ private fun QuickActionButton(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(22.dp)
             )
@@ -342,7 +339,7 @@ private fun QuickActionButton(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

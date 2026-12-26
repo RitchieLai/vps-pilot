@@ -40,16 +40,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.design.theme.Corners
 import com.vpspilot.core.design.theme.Spacing
-import com.vpspilot.core.design.theme.StatusBad
-import com.vpspilot.core.design.theme.StatusGood
-import com.vpspilot.core.design.theme.StatusWarn
-import com.vpspilot.core.design.theme.latencyColor
+import com.vpspilot.core.design.theme.PilotSuccess
+import com.vpspilot.core.design.theme.PilotWarning
+import com.vpspilot.core.design.theme.pilotLatency
 import com.vpspilot.core.model.NodeListItem
 import com.vpspilot.core.ui.component.EmptyState
 import com.vpspilot.core.ui.component.StatusDot
@@ -118,7 +119,8 @@ fun VpnScreen(
             ) {
                 Text(
                     text = uiText("VPN 节点", "VPN nodes"),
-                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,8 +160,8 @@ fun VpnScreen(
                 androidx.compose.runtime.mutableStateOf(prefs.getBoolean("rules", true))
             }
             val locked = isConnected || routeLocked
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(true, false).forEach { useRules ->
                     androidx.compose.material3.FilterChip(
                         selected = rules.value == useRules,
@@ -248,14 +250,14 @@ private fun VpnStatusCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(
-                        color = if (isConnected) StatusGood else StatusWarn,
+                        color = if (isConnected) PilotSuccess else PilotWarning,
                         size = 9
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isConnected) StatusGood else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isConnected) PilotSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -283,11 +285,11 @@ private fun VpnStatusCard(
             Surface(
                 onClick = onToggle,
                 shape = RoundedCornerShape(50),
-                color = if (isConnected) StatusGood.copy(alpha = 0.15f)
+                color = if (isConnected) PilotSuccess.copy(alpha = 0.15f)
                 else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                 border = BorderStroke(
                     1.dp,
-                    if (isConnected) StatusGood.copy(alpha = 0.4f)
+                    if (isConnected) PilotSuccess.copy(alpha = 0.4f)
                     else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                 )
             ) {
@@ -298,7 +300,7 @@ private fun VpnStatusCard(
                     Icon(
                         imageVector = Icons.Default.PowerSettingsNew,
                         contentDescription = if (isConnected) uiText("断开", "Disconnect") else uiText("连接", "Connect"),
-                        tint = if (isConnected) StatusGood else MaterialTheme.colorScheme.primary,
+                        tint = if (isConnected) PilotSuccess else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -322,11 +324,7 @@ private fun NodeRow(
         shape = RoundedCornerShape(Corners.medium),
         color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
         else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (isCurrent) 1.5.dp else 1.dp,
-            color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        border = if (isCurrent) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier
@@ -390,7 +388,7 @@ private fun NodeRow(
                     Text(
                         text = uiText("测速失败", "Failed"),
                         style = MaterialTheme.typography.labelSmall,
-                        color = StatusBad
+                        color = MaterialTheme.colorScheme.error
                     )
                 } else {
                     Text(
@@ -399,7 +397,7 @@ private fun NodeRow(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = latencyColor(node.latencyMs)
+                        color = pilotLatency(node.latencyMs)
                     )
                     Text(
                         text = "ms",

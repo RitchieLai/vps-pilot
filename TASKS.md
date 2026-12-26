@@ -223,3 +223,6 @@ X 使用内置矢量标识，兼容已保存的 x.com。看板按 VPN 会话自�
 
 ## 0.1.20
 六站延迟测试固定三列两行，等宽铺满内容区，行列间距均为 10dp（窄屏 8dp）。图标 24dp，保留整卡重测。构建见 PR CI，真机排版待验证。
+
+## 0.1.21
+参考 Apple Human Interface Guidelines 的 Layout、Typography、Accessibility 和 Tab bars。保留 Android 原生导航及系统字体，优化页面标题、分组表面、深浅色状态、整行操作和辅助功能语义。六站布局及连接逻辑不变。构建见 PR CI，真机大字体、TalkBack 和夜间模式待验证。

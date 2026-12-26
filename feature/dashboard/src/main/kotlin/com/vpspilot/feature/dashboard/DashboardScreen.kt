@@ -108,7 +108,7 @@ private fun DashboardTopBar(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = state.selectedServer?.name ?: data?.serverName ?: uiText("选择服务器", "Select server"),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
