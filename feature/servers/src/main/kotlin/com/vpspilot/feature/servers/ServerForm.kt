@@ -23,9 +23,9 @@ data class ServerForm(
     val isEditing: Boolean get() = editingId != null
 }
 
-enum class AuthType(val displayName: String) {
-    PASSWORD(uiText("密码认证", "Password")),
-    PRIVATE_KEY(uiText("SSH Key（私钥）", "SSH private key"))
+enum class AuthType {
+    PASSWORD, PRIVATE_KEY;
+    val displayName get() = if (this == PASSWORD) uiText("密码认证", "Password") else uiText("SSH Key（私钥）", "SSH private key")
 }
 
 /**

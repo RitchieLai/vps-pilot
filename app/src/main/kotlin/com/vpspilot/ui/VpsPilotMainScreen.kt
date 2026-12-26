@@ -62,6 +62,9 @@ import com.vpspilot.navigation.TopLevelDestination
  */
 @Composable
 fun VpsPilotMainScreen(
+    activity: com.vpspilot.MainActivity,
+    lockedSetting: Boolean,
+    appSettings: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -237,10 +240,8 @@ fun VpsPilotMainScreen(
                 )
             }
             composable(TopLevelDestination.VPN.route) {
-                val settingsVm: SettingsViewModel = hiltViewModel()
-                val exportSettings by settingsVm.settings.collectAsStateWithLifecycle()
                 VpnScreen(
-                    requireAuth = exportSettings.biometricEnabled,
+                    requireAuth = lockedSetting,
                     exportLinks = vpnVm::exportLinks,
                     routeLocked = activeId != null,
                     connectedNodeId = activeId ?: selectedNode,
@@ -280,10 +281,10 @@ fun VpsPilotMainScreen(
                 val theme by vm.themeMode.collectAsStateWithLifecycle()
                 SettingsScreen(
                     themeMode = theme,
-                    biometricEnabled = settings.biometricEnabled,
+                    biometricEnabled = lockedSetting,
                     notificationsEnabled = settings.notificationsEnabled,
                     onThemeChange = vm::setTheme,
-                    onBiometricToggle = vm::setBiometric,
+                    onBiometricToggle = activity::changeProtection,
                     onNotificationsToggle = vm::setNotifications,
                     onCpuThresholdChange = vm::setCpuThreshold,
                     onMemThresholdChange = vm::setMemoryThreshold,
@@ -306,15 +307,13 @@ fun VpsPilotMainScreen(
                 val settings by vm.settings.collectAsStateWithLifecycle()
                 LanguageScreen(
                     current = settings.language,
-                    onSelect = { vm.setLanguage(it); navController.popBackStack() },
+                    onSelect = { appSettings.setLanguage(it); navController.popBackStack() },
                     onBack = { navController.popBackStack() }
                 )
             }
             // 安全中心
             composable("security") {
-                SecurityScreen(
-                    onBack = { navController.popBackStack() }
-                )
+                HostKeyPanel(activity, lockedSetting) { navController.popBackStack() }
             }
             // 关于
             composable("about") {
@@ -421,5 +420,67 @@ fun VpsPilotMainScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HostKeyPanel(activity: com.vpspilot.MainActivity, protectedMode: Boolean, back: () -> Unit) {
+    val store = activity.keys as com.vpspilot.data.ssh.security.PrefsHostKeyStore
+    val flow = remember(activity) { activity.servers.observeAll() }
+    val servers by flow.collectAsStateWithLifecycle(initialValue = emptyList())
+    var trusted by remember { mutableStateOf(store.all()) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val labels = linkedMapOf<String, String>()
+    val clear = mutableMapOf<String, () -> Unit>()
+    fun display(raw: String) = runCatching { com.vpspilot.core.model.HostFingerprint.display(raw) }
+        .getOrElse { uiText("指纹格式无效", "Invalid fingerprint") }
+    trusted.forEach { (endpoint, raw) ->
+        val label = endpoint + uiText(" · 首次信任", " · First use")
+        labels[label] = display(raw)
+        clear[label] = {
+            val host = endpoint.substringBeforeLast(':')
+            val port = endpoint.substringAfterLast(':').toIntOrNull()
+            synchronized(store) {
+                if (port != null && store.get(host, port) == raw) store.remove(host, port)
+                trusted = store.all()
+            }
+        }
+    }
+    servers.forEach { server ->
+        val raw = server.hostKeyFingerprint?.takeIf { it.isNotBlank() } ?: return@forEach
+        val label = "${server.host}:${server.port} · ${server.alias} (#${server.id})" + uiText(" · 手动", " · Manual")
+        labels[label] = display(raw)
+        clear[label] = {
+            scope.launch {
+                try {
+                    check(activity.servers.clearVerifiedPin(server.id, server.host, server.port, raw) == 1)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    android.widget.Toast.makeText(activity, uiText("清除失败，请重新核对", "Removal failed. Check the key again."), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            Unit
+        }
+    }
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    SecurityScreen(pinnedFingerprints = labels, onClearFingerprint = { pending = it to labels.getValue(it) }, onBack = back)
+    pending?.let { (label, fp) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(uiText("清除此主机指纹？", "Remove this host key?")) },
+            text = { Text("$label\n$fp\n\n" + uiText(
+                "只移除此记录，其他指纹仍生效。若无剩余记录，下次连接须通过服务器控制台重新核验。现有会话不会断开。",
+                "Only this record will be removed. Other pins still apply. If none remain, verify the next connection against your server console. Existing sessions stay open.")) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    pending = null
+                    val remove = clear[label]
+                    if (remove != null && labels[label] == fp) {
+                        if (protectedMode) activity.verify(remove) else remove()
+                    }
+                }) { Text(uiText("清除", "Remove"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text(uiText("取消", "Cancel")) } }
+        )
     }
 }

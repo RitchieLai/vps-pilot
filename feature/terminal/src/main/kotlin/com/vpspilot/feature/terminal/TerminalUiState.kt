@@ -15,7 +15,7 @@ data class TerminalUiState(
     val buffer: TerminalBuffer = TerminalBuffer(),
 
     /** 连接状态文字 */
-    val connectionStatus: String = "未连接",
+    val connectionStatus: String = com.vpspilot.core.model.uiText("未连接", "Disconnected"),
 
     /** 是否已连接 */
     val connected: Boolean = false,

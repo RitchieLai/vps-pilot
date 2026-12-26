@@ -105,7 +105,7 @@ data class ProxyNode(
             val parts = server.split(".")
             if (parts.size == 4) "${parts[0]}.***.***.${parts[3]}" else "***"
         } else server
-        val portText = portHopping?.let { "$port (跳跃 $it)" } ?: port.toString()
+        val portText = portHopping?.let { com.vpspilot.core.model.uiText("$port (跳跃 $it)", "$port (hopping $it)") } ?: port.toString()
         return "$host:$portText"
     }
 

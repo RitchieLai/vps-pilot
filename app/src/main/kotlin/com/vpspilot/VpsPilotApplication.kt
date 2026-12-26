@@ -12,6 +12,7 @@ import dagger.hilt.android.HiltAndroidApp
 class VpsPilotApplication : Application() {
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        com.vpspilot.core.model.AppLanguage.english = base.resources.configuration.locales[0].language == "en"
         if (BuildConfig.DEBUG) StartupReport.install(this)
     }
 }

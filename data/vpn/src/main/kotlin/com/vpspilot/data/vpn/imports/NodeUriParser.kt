@@ -59,18 +59,18 @@ object NodeUriParser {
      */
     fun parse(uri: String): UriParseResult {
         val raw = uri.trim()
-        if (raw.isEmpty()) return UriParseResult.Failure("URI 为空", raw)
+        if (raw.isEmpty()) return UriParseResult.Failure(com.vpspilot.core.model.uiText("URI 为空", "Empty URI"), raw)
 
         val scheme = raw.substringBefore("://", missingDelimiterValue = "")
             .lowercase()
         if (scheme.isEmpty()) {
-            return UriParseResult.Failure("不是有效的分享链接（缺少 scheme）", raw)
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("不是有效的分享链接（缺少 scheme）", "Missing link scheme"), raw)
         }
 
         return when (scheme) {
             "vless" -> parseVless(raw)
             "hysteria2", "hy2" -> parseHysteria2(raw)
-            else -> UriParseResult.Failure("不支持的协议：$scheme", raw)
+            else -> UriParseResult.Failure(com.vpspilot.core.model.uiText("不支持的协议：$scheme", "Unsupported protocol: $scheme"), raw)
         }
     }
 
@@ -107,13 +107,13 @@ object NodeUriParser {
         // authority = uuid@host:port
         val at = authority.lastIndexOf('@')
         if (at <= 0) {
-            return UriParseResult.Failure("VLESS 链接缺少 UUID", uri)
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("VLESS 链接缺少 UUID", "VLESS link is missing a UUID"), uri)
         }
         val uuid = decode(authority.substring(0, at).replace("+", "%2B"))
         val hostPort = authority.substring(at + 1).removeSuffix("/")
 
         val (host, port) = splitHostPort(hostPort)
-            ?: return UriParseResult.Failure("无法解析主机与端口", uri)
+            ?: return UriParseResult.Failure(com.vpspilot.core.model.uiText("无法解析主机与端口", "Invalid host or port"), uri)
 
         val q = parseQuery(query)
 
@@ -161,7 +161,7 @@ object NodeUriParser {
         // authority = password@host:port
         val at = authority.lastIndexOf('@')
         if (at <= 0) {
-            return UriParseResult.Failure("Hysteria2 链接缺少密码", uri)
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("Hysteria2 链接缺少密码", "Missing Hysteria2 password"), uri)
         }
         val password = decode(authority.substring(0, at).replace("+", "%2B"))
         val endpoint = authority.substring(at + 1).removeSuffix("/")
@@ -172,16 +172,16 @@ object NodeUriParser {
         val range = q["mport"] ?: q["ports"] ?: ports
         if (host.isBlank() || host.any { it.isWhitespace() || it == '/' } || password.isBlank() ||
             !HyOptions.validPorts(ports) || !HyOptions.validPorts(range))
-            return UriParseResult.Failure("HY2 主机、密码或端口范围无效", "")
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("HY2 主机、密码或端口范围无效", "Invalid HY2 host, password or port range"), "")
         val port = ports.substringBefore(',').substringBefore('-').toInt()
         val pin = (q["pinSHA256"] ?: q["pinsha256"] ?: q["pcs"]).orEmpty().replace(":", "")
         if (!HyOptions.validPin(pin) || (listOf("insecure","allowInsecure").any {
             q[it]?.lowercase() in listOf("1","true") } && pin.isEmpty()))
-            return UriParseResult.Failure("HY2 请使用受信任证书或提供 pinSHA256（64 位十六进制）", "")
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("HY2 请使用受信任证书或提供 pinSHA256（64 位十六进制）", "Use a trusted certificate or a 64-digit hexadecimal pinSHA256 for HY2"), "")
         val obfs = q["obfs"].orEmpty().lowercase()
         val secret = (q["obfs-password"] ?: q["obfsPassword"]).orEmpty()
         if (obfs !in listOf("", "salamander") || (obfs == "salamander") != secret.isNotEmpty())
-            return UriParseResult.Failure("HY2 仅支持 Salamander 混淆，需同时提供混淆密码", "")
+            return UriParseResult.Failure(com.vpspilot.core.model.uiText("HY2 仅支持 Salamander 混淆，需同时提供混淆密码", "HY2 supports Salamander only and requires its password"), "")
         return UriParseResult.Success(ParsedNodeUri(
             name = name.ifBlank { "$host:$port" }, protocol = NodeProtocol.HYSTERIA2,
             server = host, port = port, credential = password, security = NodeSecurity.TLS,

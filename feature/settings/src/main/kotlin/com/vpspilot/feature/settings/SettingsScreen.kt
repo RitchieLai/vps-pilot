@@ -108,14 +108,14 @@ fun SettingsScreen(
                     SettingSwitchRow(
                         icon = Icons.Outlined.Fingerprint,
                         title = uiText("生物识别保护", "Biometric protection"),
-                        subtitle = uiText("查看凭据、导出配置时需验证身份", "Verify identity before viewing credentials or exporting settings"),
+                        subtitle = uiText("启动、后台超过 30 秒及导出节点时验证。可用系统锁屏凭据。", "Verify at launch, after 30 seconds in the background and on export. Device credentials accepted."),
                         checked = biometricEnabled,
                         onCheckedChange = onBiometricToggle
                     )
                     SettingNavRow(
                         icon = Icons.Outlined.Security,
                         title = uiText("安全中心", "Security center"),
-                        subtitle = uiText("Host Key 指纹、凭据管理", "Host keys and credentials"),
+                        subtitle = uiText("查看和清除 SSH 主机指纹", "Review and remove trusted SSH host keys"),
                         onClick = onOpenSecurity
                     )
                 }
@@ -194,7 +194,7 @@ fun SettingsScreen(
                     SettingNavRow(
                         icon = Icons.Outlined.Language,
                         title = uiText("语言", "Language"),
-                        subtitle = "简体中文 / English",
+                        subtitle = uiText("简体中文 / 英语", "Simplified Chinese / English"),
                         onClick = onOpenLanguage
                     )
                     SettingNavRow(

@@ -92,6 +92,7 @@ fun VpnScreen(
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {

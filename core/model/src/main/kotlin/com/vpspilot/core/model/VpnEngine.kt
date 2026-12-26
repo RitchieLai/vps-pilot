@@ -40,30 +40,31 @@ sealed interface VpnState {
 /**
  * VPN 错误类型。
  */
-enum class VpnError(val displayName: String) {
+enum class VpnError(private val zh: String, private val en: String) {
     /** 用户未授予 VPN 权限 */
-    PERMISSION_DENIED("未获得 VPN 权限"),
+    PERMISSION_DENIED("未获得 VPN 权限", "VPN permission denied"),
 
     /** VPN 权限被系统撤销 */
-    PERMISSION_REVOKED("VPN 权限被撤销"),
+    PERMISSION_REVOKED("VPN 权限被撤销", "VPN permission revoked"),
 
     /** 内核启动失败 */
-    CORE_START_FAILED("内核启动失败"),
+    CORE_START_FAILED("内核启动失败", "Core failed to start"),
 
     /** 配置无效 */
-    INVALID_CONFIG("节点配置无效"),
+    INVALID_CONFIG("节点配置无效", "Invalid node configuration"),
 
     /** 节点不可达 / 握手失败 */
-    HANDSHAKE_FAILED("节点握手失败"),
+    HANDSHAKE_FAILED("节点握手失败", "Node handshake failed"),
 
     /** 节点认证失败 */
-    AUTH_FAILED("认证失败"),
+    AUTH_FAILED("认证失败", "Authentication failed"),
 
     /** 路由设置失败（可能与现有 VPN 冲突） */
-    ROUTE_SETUP_FAILED("路由设置失败"),
+    ROUTE_SETUP_FAILED("路由设置失败", "Routing setup failed"),
 
     /** 未知错误 */
-    UNKNOWN("未知错误")
+    UNKNOWN("未知错误", "Unknown error");
+    val displayName get() = uiText(zh, en)
 }
 
 /**

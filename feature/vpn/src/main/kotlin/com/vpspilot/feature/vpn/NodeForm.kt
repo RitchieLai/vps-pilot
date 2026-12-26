@@ -37,10 +37,9 @@ enum class NodeProtocolUi(val displayName: String) {
     HYSTERIA2("Hysteria2")
 }
 
-enum class NodeSecurityUi(val displayName: String) {
-    NONE("无"),
-    TLS("TLS"),
-    REALITY("REALITY")
+enum class NodeSecurityUi {
+    NONE, TLS, REALITY;
+    val displayName get() = if (this == NONE) com.vpspilot.core.model.uiText("无", "None") else name
 }
 
 enum class NodeTransportUi(val displayName: String) {
@@ -57,19 +56,19 @@ object NodeFormValidator {
     fun validate(form: NodeForm): Map<String, String> {
         val errors = mutableMapOf<String, String>()
 
-        if (form.name.isBlank()) errors["name"] = "节点名称不能为空"
-        if (form.server.isBlank()) errors["server"] = "服务器地址不能为空"
+        if (form.name.isBlank()) errors["name"] = com.vpspilot.core.model.uiText("节点名称不能为空", "Enter a node name")
+        if (form.server.isBlank()) errors["server"] = com.vpspilot.core.model.uiText("服务器地址不能为空", "Enter a server address")
 
         val portNum = form.port.toIntOrNull()
         if (portNum == null || portNum !in 1..65535) {
-            errors["port"] = "端口必须是 1-65535"
+            errors["port"] = com.vpspilot.core.model.uiText("端口必须是 1-65535", "Port must be between 1 and 65535")
         }
 
         if (form.credential.isBlank()) {
             errors["credential"] = if (form.protocol == NodeProtocolUi.VLESS)
-                "UUID 不能为空" else "密码不能为空"
+                com.vpspilot.core.model.uiText("UUID 不能为空", "Enter the UUID") else com.vpspilot.core.model.uiText("密码不能为空", "Enter the password")
         } else if (form.protocol == NodeProtocolUi.VLESS && !isUuid(form.credential)) {
-            errors["credential"] = "UUID 格式不正确"
+            errors["credential"] = com.vpspilot.core.model.uiText("UUID 格式不正确", "Invalid UUID format")
         }
 
         // REALITY 必填项
@@ -79,11 +78,11 @@ object NodeFormValidator {
             if (!com.vpspilot.data.vpn.imports.HyOptions.validPin(form.pin.replace(":", "")))
                 errors["pin"] = "SHA-256 · 64 hex"
         } else if (form.security == NodeSecurityUi.REALITY) {
-            if (form.sni.isBlank()) errors["sni"] = "REALITY 需要填写 SNI"
+            if (form.sni.isBlank()) errors["sni"] = com.vpspilot.core.model.uiText("REALITY 需要填写 SNI", "REALITY requires an SNI")
             if (form.realityPublicKey.isBlank())
-                errors["realityPublicKey"] = "REALITY 需要公钥"
+                errors["realityPublicKey"] = com.vpspilot.core.model.uiText("REALITY 需要公钥", "REALITY requires a public key")
             if (form.realityShortId.isBlank())
-                errors["realityShortId"] = "REALITY 需要 shortId"
+                errors["realityShortId"] = com.vpspilot.core.model.uiText("REALITY 需要 shortId", "REALITY requires a short ID")
         }
 
         return errors

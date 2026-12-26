@@ -35,7 +35,6 @@ fun SecurityScreen(
     /** 已固定的指纹列表：host -> fingerprint */
     pinnedFingerprints: Map<String, String> = emptyMap(),
     onClearFingerprint: (String) -> Unit = {},
-    onClearAll: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -65,7 +64,7 @@ fun SecurityScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = uiText("首次连接服务器时确认的指纹会保存在此。\n", "Fingerprints confirmed on first connection are stored here.\n") +
+                            text = uiText("此处显示首次信任和手动填写的主机指纹。\n", "First-use and manually entered SSH fingerprints appear here.\n") +
                                 uiText("若指纹发生变化，连接会被阻止并要求核验。", "A changed key blocks login until verified."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

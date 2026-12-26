@@ -37,7 +37,7 @@ data class DashboardData(
     val currentServerId: Long? = null,
 
     /** 服务器显示名 */
-    val serverName: String = "未选择服务器",
+    val serverName: String = uiText("未选择服务器", "No server selected"),
 
     /** 服务器地址（已脱敏显示） */
     val serverEndpoint: String = "",

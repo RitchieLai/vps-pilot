@@ -137,7 +137,7 @@ class JschSshClient(
                 _state.value = SshSessionState.Failed(err)
                 ConnectResult.Failure(err)
             } catch (e: Exception) {
-                val err = CollectError.Unknown(e.message ?: "未知错误")
+                val err = CollectError.Unknown(e.message ?: com.vpspilot.core.model.uiText("未知错误", "Unknown error"))
                 _state.value = SshSessionState.Failed(err)
                 ConnectResult.Failure(err)
             }
@@ -157,7 +157,7 @@ class JschSshClient(
         withContext(Dispatchers.IO) {
             val start = System.currentTimeMillis()
             val s = session
-                ?: return@withContext CommandResult("", "未连接", -1, 0)
+                ?: return@withContext CommandResult("", com.vpspilot.core.model.uiText("未连接", "Disconnected"), -1, 0)
 
             var channel: ChannelExec? = null
             try {
@@ -185,7 +185,7 @@ class JschSshClient(
                     durationMs = System.currentTimeMillis() - start
                 )
             } catch (e: Exception) {
-                CommandResult("", e.message ?: "执行失败", -1, System.currentTimeMillis() - start)
+                CommandResult("", e.message ?: com.vpspilot.core.model.uiText("执行失败", "Command failed"), -1, System.currentTimeMillis() - start)
             } finally {
                 runCatching { channel?.disconnect() }
             }
@@ -196,12 +196,12 @@ class JschSshClient(
         columns: Int,
         rows: Int
     ): ShellSession = withContext(Dispatchers.IO) {
-        val s = session ?: throw IllegalStateException("未连接 SSH")
+        val s = session ?: throw IllegalStateException(com.vpspilot.core.model.uiText("未连接 SSH", "SSH is disconnected"))
         JschShellSession(s, termType, columns, rows)
     }
 
     override suspend fun openSftp(): SftpSession = withContext(Dispatchers.IO) {
-        val s = session ?: throw IllegalStateException("未连接 SSH")
+        val s = session ?: throw IllegalStateException(com.vpspilot.core.model.uiText("未连接 SSH", "SSH is disconnected"))
         JschSftpSession(s)
     }
 
@@ -248,7 +248,7 @@ class JschSshClient(
                 msg.contains("Connection reset", ignoreCase = true) ->
                 CollectError.SshConnectFailed(msg)
 
-            else -> CollectError.SshConnectFailed(msg.ifEmpty { "连接失败" })
+            else -> CollectError.SshConnectFailed(msg.ifEmpty { com.vpspilot.core.model.uiText("连接失败", "Connection failed") })
         }
     }
 }
