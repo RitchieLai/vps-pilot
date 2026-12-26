@@ -91,6 +91,7 @@ sealed interface RouteMode {
     /** 全局代理：所有流量走 VPN */
     data object Global : RouteMode
     data object Rules : RouteMode
+    data object RulesProxyDns : RouteMode
 
     /** 仅指定应用走代理 */
     data class OnlyApps(val packages: List<String>) : RouteMode
@@ -225,6 +226,12 @@ fun VpnState.connectionLabel(): String = when (this) {
 }
 
 object DirectAppPolicy {
+    const val SPLIT_DNS = "split_dns"
+    fun mode(rules: Boolean, lockdown: Boolean, splitDns: Boolean): RouteMode = when {
+        !rules -> RouteMode.Global
+        lockdown || !splitDns -> RouteMode.RulesProxyDns
+        else -> RouteMode.Rules
+    }
     const val KEY = "direct_packages"
     fun select(rules: Boolean, lockdown: Boolean, packages: Set<String>, own: String): Set<String> =
         if (!rules || lockdown) emptySet() else packages.filterTo(mutableSetOf()) {

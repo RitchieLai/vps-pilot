@@ -161,6 +161,10 @@ fun VpnScreen(
                 androidx.compose.runtime.mutableStateOf(prefs.getBoolean("rules", true))
             }
             val locked = isConnected || routeLocked
+            val splitKey = com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS
+            val splitDns = androidx.compose.runtime.remember(prefs) {
+                androidx.compose.runtime.mutableStateOf(prefs.getBoolean(splitKey, true))
+            }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(true, false).forEach { useRules ->
@@ -176,8 +180,24 @@ fun VpnScreen(
                 }
                 if (rules.value) DirectAppPicker(prefs, locked)
             }
+            if (rules.value) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(uiText("DNS 分流", "Split DNS"), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.material3.Switch(checked = splitDns.value, enabled = !locked,
+                        onCheckedChange = {
+                            prefs.edit().putBoolean(splitKey, it).apply()
+                            splitDns.value = it
+                        })
+                }
+            }
             Text(
-                (if (rules.value) uiText("直连应用绕过 VPN。其余应用按域名分流，VPN DNS 走代理", "Direct apps bypass VPN. Other apps use domain rules and proxied VPN DNS.") else uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")) +
+                (when {
+                    !rules.value -> uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")
+                    splitDns.value -> uiText("代理域名经节点解析，其余使用本机 DNS。系统禁止非 VPN 连接时改用代理 DNS。", "Proxy domains use remote DNS, others use the device resolver. Lockdown forces proxy DNS.")
+                    else -> uiText("按域名分流，VPN 的 DNS 统一经节点解析。", "Domain routing with all VPN DNS sent through the node.")
+                }) +
                     (if (locked) uiText(" · 断开后可切换", " · Disconnect to switch") else ""),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = Spacing.xl).padding(bottom = 8.dp)

@@ -41,7 +41,8 @@ object XrayConfigBuilder {
         logLevel: String = "warning",
         systemTun: Boolean = false,
         proxyDomains: List<String>? = null,
-        exitQueryPort: Int? = null
+        exitQueryPort: Int? = null,
+        splitDns: Boolean = true
     ): String {
         return buildString {
             append("{")
@@ -60,10 +61,26 @@ object XrayConfigBuilder {
                     require(safe.matches(it))
                     "\"domain:$it\""
                 }
-                append(""""inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}$exitInbound],""")
+                // The app UID is excluded from its own TUN. Localhost uses the underlying
+                // network resolver. Never fall back to it after matching a proxy domain.
+                if (splitDns) {
+                    append(""""dns":{"disableFallbackIfMatch":true,"servers":[""")
+                    for (ip in listOf("1.1.1.1", "8.8.8.8")) {
+                        append("""{"address":"https://$ip/dns-query","domains":[$domains],"skipFallback":true,"tag":"pilot-remote-dns"},""")
+                    }
+                    append(""""localhost"]},""")
+                }
+                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":$splitDns,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}$exitInbound],""")
                 append(""""routing":{"domainStrategy":"AsIs","rules":[""")
                 if (exitQueryPort != null) append("""{"type":"field","inboundTag":["pilot-exit"],"outboundTag":"proxy"},""")
-                append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
+                if (splitDns) {
+                    // Match only Android VPN DNS endpoints; upstream requests cannot loop back.
+                    append("""{"type":"field","inboundTag":["pilot-remote-dns"],"outboundTag":"proxy"},""")
+                    append("""{"type":"field","inboundTag":["pilot-tun"],"ip":["1.1.1.1","8.8.8.8"],"network":"tcp,udp","port":"53","outboundTag":"pilot-dns"},""")
+                } else {
+                    append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
+                }
+                append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"853","outboundTag":"proxy"},""")
                 append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}]},""")
             } else if (systemTun) {
                 append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}$exitInbound],""".trimStart())
@@ -83,6 +100,9 @@ object XrayConfigBuilder {
             // Xray uses the first outbound for unmatched traffic.
             if (proxyDomains != null) append("""{"tag":"direct","protocol":"freedom","settings":{}},""")
             append(if (node.protocol == NodeProtocol.HYSTERIA2) hysteria(node, credential) else buildOutbound(node, credential))
+            if (proxyDomains != null && splitDns) {
+                append(""",{"tag":"pilot-dns","protocol":"dns","settings":{}}""")
+            }
             append("]")
             append("}")
         }

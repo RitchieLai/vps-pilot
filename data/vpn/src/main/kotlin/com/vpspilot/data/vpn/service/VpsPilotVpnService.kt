@@ -48,7 +48,8 @@ class VpsPilotVpnService : VpnService() {
         activeId.value = id
         val prefs = getSharedPreferences("vpn_route", 0)
         val rules = prefs.getBoolean("rules", true)
-        val mode = if (rules) com.vpspilot.core.model.RouteMode.Rules else com.vpspilot.core.model.RouteMode.Global
+        val mode = com.vpspilot.core.model.DirectAppPolicy.mode(rules, isLockdownEnabled,
+            prefs.getBoolean(com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS, true))
         task = scope.launch {
             try {
                 val node = requireNotNull(repo.getNode(id))

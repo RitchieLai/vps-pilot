@@ -48,12 +48,32 @@ class XrayConfigBuilderTest {
         assertTrue(rules.contains("\"outbounds\":[{\"tag\":\"direct\""))
         assertTrue(rules.contains("\"domain:youtube.com\",\"domain:googlevideo.com\""))
         assertTrue(rules.contains("\"sniffing\":{\"enabled\":true"))
-        assertTrue(rules.contains("\"port\":\"53\",\"outboundTag\":\"proxy\""))
+        assertTrue(rules.contains(""""port":"53","outboundTag":"pilot-dns""""))
+        assertTrue(rules.contains(""""inboundTag":["pilot-remote-dns"],"outboundTag":"proxy""""))
+        assertTrue(rules.contains(""""routeOnly":true"""))
+        assertTrue(rules.contains(""""disableFallbackIfMatch":true"""))
+        assertTrue(rules.contains(""""localhost"]"""))
+        assertEquals(2, rules.split(""""skipFallback":true""").size - 1)
+        assertEquals(3, rules.split(""""domain:youtube.com","domain:googlevideo.com"""").size - 1)
         for (tun in listOf(true, false)) {
             val config = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = tun)
             assertFalse(config.contains("freedom"))
             assertFalse(config.contains("routing"))
+            assertFalse(config.contains("pilot-dns") || config.contains("localhost"))
         }
+    }
+
+    @Test fun proxyDnsCanBeRestoredAndLockdownNeverUsesLocalDns() {
+        val policy = com.vpspilot.core.model.DirectAppPolicy
+        assertEquals(com.vpspilot.core.model.RouteMode.Global, policy.mode(false, false, true))
+        assertEquals(com.vpspilot.core.model.RouteMode.Rules, policy.mode(true, false, true))
+        assertEquals(com.vpspilot.core.model.RouteMode.RulesProxyDns, policy.mode(true, true, true))
+        assertEquals(com.vpspilot.core.model.RouteMode.RulesProxyDns, policy.mode(true, false, false))
+        val old = XrayConfigBuilder.buildForNode(vlessRealityNode(), "fixture", 10808,
+            systemTun = true, proxyDomains = listOf("example.org"), splitDns = false)
+        assertTrue(old.contains(""""port":"53","outboundTag":"proxy""""))
+        assertTrue(old.contains("domain:example.org") && old.contains("freedom"))
+        assertFalse(old.contains("localhost") || old.contains("pilot-dns"))
     }
 
     @Test fun bypassIsExplicitAndRulesOnly() {
@@ -227,6 +247,7 @@ class XrayConfigBuilderTest {
         }
         val rules = XrayConfigBuilder.buildForNode(node, secret, 10808, systemTun = true, proxyDomains = listOf("example.org"))
         assertTrue(rules.contains("freedom") && rules.contains("hysteriaSettings"))
+        assertTrue(rules.contains("pilot-dns") && rules.contains("pilot-remote-dns"))
     }
 
     @Test fun legacyHyPasswordAndDefaults() {

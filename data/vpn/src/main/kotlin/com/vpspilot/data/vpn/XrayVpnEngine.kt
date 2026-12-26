@@ -99,7 +99,8 @@ class XrayVpnEngine(
                 node = node,
                 credential = credential,
                 localSocksPort = 10808, systemTun = true,
-                proxyDomains = if (routeMode == RouteMode.Rules) loadDomains() else null
+                proxyDomains = if (routeMode == RouteMode.Rules || routeMode == RouteMode.RulesProxyDns) loadDomains() else null,
+                splitDns = routeMode == RouteMode.Rules
             )
 
             _state.value = VpnState.Connecting(node.name, node.protocol.displayName)
