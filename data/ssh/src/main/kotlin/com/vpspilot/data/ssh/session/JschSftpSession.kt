@@ -34,7 +34,7 @@ class JschSftpSession(
 
     override suspend fun list(path: String): List<RemoteFile> = withContext(Dispatchers.IO) {
         val result = mutableListOf<RemoteFile>()
-        runCatching {
+        run {
             // JSch 的 ls() 返回 java.util.Vector<LsEntry>（javap 核实），
             // 需转成 List 才能在 Kotlin 里遍历
             @Suppress("UNCHECKED_CAST")

@@ -35,20 +35,20 @@ import com.vpspilot.core.design.theme.StatusWarn
  * - 圆角 16dp
  * - 轻量边框（1dp outlineVariant）
  * - 无阴影、无渐变（避免过度装饰）
- * - 内边距 20dp
+ * - 内边距 16dp
  */
 @Composable
 fun VpsCard(
     modifier: Modifier = Modifier,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
-        androidx.compose.foundation.layout.PaddingValues(Spacing.xxl),
+        androidx.compose.foundation.layout.PaddingValues(Spacing.xl),
     content: @Composable () -> Unit
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(Corners.card),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = null,
         tonalElevation = 0.dp
     ) {
         Box(modifier = Modifier.padding(contentPadding)) {

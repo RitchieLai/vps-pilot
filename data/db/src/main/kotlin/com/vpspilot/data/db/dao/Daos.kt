@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface ServerDao {
+    @Query("UPDATE server SET host_key_fingerprint = NULL WHERE id = :id AND host = :host AND port = :port AND host_key_fingerprint = :expected")
+    suspend fun clearVerifiedPin(id: Long, host: String, port: Int, expected: String): Int
+
 
     // ---- 服务器 CRUD ----
 

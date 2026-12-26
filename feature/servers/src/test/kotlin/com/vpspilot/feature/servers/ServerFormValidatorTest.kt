@@ -10,6 +10,12 @@ import org.junit.Test
  */
 class ServerFormValidatorTest {
 
+    @Test fun escapedClipboardNewlines() {
+        val key = "-----BEGIN OPENSSH PRIVATE KEY-----\nYWJj\n-----END OPENSSH PRIVATE KEY-----"
+        val pasted = "\uFEFF" + key.replace("\n", "\\r\\n") + "\\n"
+        assertEquals(key, ServerFormValidator.readKey(pasted.byteInputStream()))
+    }
+
     private fun valid() = ServerForm(
         alias = "香港-主力",
         host = "192.0.2.10",
@@ -108,5 +114,33 @@ class ServerFormValidatorTest {
     fun `多个错误同时报告`() {
         val e = ServerFormValidator.validate(ServerForm())
         assertTrue(e.size >= 4)   // 名称/主机/端口/用户名/密码 等
+    }
+
+    @Test fun publicKeyNeedsMatchingPrivateKey() {
+        for (line in listOf("ssh-rsa AAAA", "ssh-ed25519 AAAA")) {
+            assertTrue(ServerFormValidator.isPublicKey(line))
+            assertTrue(runCatching { ServerFormValidator.readKey(line.byteInputStream()) }
+                .exceptionOrNull() is ServerFormValidator.PublicKeySelected)
+        }
+    }
+
+    @Test fun keyFileNormalization() {
+        val pem = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----"
+        val input = ("\uFEFF" + pem.replace("\n", "\r\n") + "\r\n").byteInputStream()
+        assertTrue(ServerFormValidator.readKey(input) == pem)
+        for (bad in listOf("ssh-ed25519 AAAA", pem + "\n" + pem, "X".repeat(65537),
+            pem.replace("END OPENSSH", "END RSA"))) {
+            assertTrue(runCatching { ServerFormValidator.readKey(bad.byteInputStream()) }.isFailure)
+        }
+    }
+
+    @Test fun sshFingerprint() {
+        val fp = com.vpspilot.core.model.HostFingerprint
+        val hex = "ab".repeat(32)
+        val printed = fp.display(hex)
+        assertEquals(hex, fp.hex(printed))
+        assertEquals(hex, fp.hex(List(32) { "AB" }.joinToString(":")))
+        assertFalse(fp.hex("SHA256:" + printed.substringAfter(":").replaceFirstChar { it.uppercase() }) == hex)
+        assertTrue(runCatching { fp.hex("ssh-rsa AAAA") }.isFailure)
     }
 }

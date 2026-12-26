@@ -1,5 +1,6 @@
 package com.vpspilot.feature.servers
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,8 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.design.theme.Corners
 import com.vpspilot.core.design.theme.Spacing
-import com.vpspilot.core.design.theme.StatusBad
-import com.vpspilot.core.design.theme.StatusGood
+import com.vpspilot.core.design.theme.PilotSuccess
 import com.vpspilot.core.design.theme.usageColor
 import com.vpspilot.core.model.ServerListItem
 import com.vpspilot.core.ui.component.EmptyState
@@ -56,12 +56,14 @@ fun ServersScreen(
     selectedId: Long? = null,
     isRefreshing: Boolean = false,
     privacyMode: Boolean = false,
+    onTerminal: (Long) -> Unit,
     onSelect: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
     onRefresh: () -> Unit = {},
     serverError: String? = null
 ) {
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
@@ -70,7 +72,7 @@ fun ServersScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "添加服务器")
+                Icon(Icons.Default.Add, contentDescription = uiText("添加服务器", "Add server"))
             }
         }
     ) { innerPadding ->
@@ -87,15 +89,15 @@ fun ServersScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = "服务器",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = uiText("服务器", "Servers"),
+                        style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (servers.isNotEmpty()) {
                         Text(
-                            text = "共 ${servers.size} 台 · 在线 ${servers.count { it.isOnline == true }} 台",
+                            text = uiText("共 ${servers.size} 台 · 在线 ${servers.count { it.isOnline == true }} 台", "${servers.size} total · ${servers.count { it.isOnline == true }} online"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp)
@@ -103,7 +105,7 @@ fun ServersScreen(
                     }
                 }
                 TextButton(onClick = onRefresh, enabled = !isRefreshing) {
-                    Text(if (isRefreshing) "刷新中…" else "刷新")
+                    Text(if (isRefreshing) uiText("刷新中…", "Refreshing…") else uiText("刷新", "Refresh"))
                 }
             }
 
@@ -118,9 +120,9 @@ fun ServersScreen(
                         )
                     }
                     EmptyState(
-                        title = "暂无服务器",
-                        description = "添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。",
-                        actionText = "添加服务器",
+                        title = uiText("暂无服务器", "No servers"),
+                        description = uiText("添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。", "Add a VPS to monitor it and connect via SSH."),
+                        actionText = uiText("添加服务器", "Add server"),
                         onAction = onAdd
                     )
                 }
@@ -150,8 +152,9 @@ fun ServersScreen(
                                 server = server,
                                 selected = server.id == selectedId,
                                 privacyMode = privacyMode,
-                                onClick = { onSelect(server.id) }
+                                onClick = { onSelect(server.id); onTerminal(server.id) }
                             )
+                            TextButton(onClick = { onTerminal(server.id) }) { Text(uiText("连接 SSH 终端", "SSH terminal")) }
                         }
                     }
                 }
@@ -174,11 +177,7 @@ private fun ServerCard(
         onClick = onClick,
         shape = RoundedCornerShape(Corners.card),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(modifier = Modifier.padding(Spacing.xl)) {
             Row(
@@ -231,15 +230,19 @@ private fun ServerCard(
                 // 右侧：SSH 延迟
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = server.sshLatencyMs?.let { "$it ms" } ?: "—",
+                        text = server.sshLatencyMs?.let { "$it ms" } ?: when {
+                            server.isOnline == null -> uiText("测量中", "Testing")
+                            server.sshTimedOut -> uiText("超时", "Timeout")
+                            else -> uiText("连接失败", "Failed")
+                        },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = if (server.isOnline == true) StatusGood else StatusBad
+                        color = when (server.isOnline) { true -> PilotSuccess; false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.onSurfaceVariant }
                     )
                     Text(
-                        text = "SSH",
+                        text = "SSH · TCP",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

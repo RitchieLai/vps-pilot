@@ -1,5 +1,6 @@
 package com.vpspilot.data.vpn.service
 
+import com.vpspilot.core.model.uiText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,208 +14,107 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * VPS Pilot 的 VpnService 实现。
- *
- * 职责（需求要求）：
- * - 用户授权（VpnService.prepare + Binder）
- * - VPN 启动 / 停止
- * - 前台服务 + 常驻通知 + 通知栏断开按钮
- * - 路由设置（IPv4 / IPv6 / DNS）
- * - 分应用代理（onlyApps / excludeApps）
- * - 排除自身（防路由环路）
- *
- * ⚠️ 内核（Xray / sing-box）的接入在 [VpnEngineImpl] 里，
- * 本类只负责 Android 侧的 VpnService 生命周期与 TUN 管理。
- */
-class VpsPilotVpnService : VpnService() {
+import kotlinx.coroutines.*
+import com.vpspilot.core.model.NodeRepository
+import com.vpspilot.core.model.VpnEngine
 
+@dagger.hilt.android.AndroidEntryPoint
+class VpsPilotVpnService : VpnService() {
+    @javax.inject.Inject lateinit var engine: VpnEngine
+    @javax.inject.Inject lateinit var repo: NodeRepository
     companion object {
-        const val TAG = "VpsPilotVpnService"
         const val NOTIFICATION_CHANNEL_ID = "vpn_status"
         const val NOTIFICATION_ID = 1001
-
-        const val ACTION_CONNECT = "com.vpspilot.vpn.CONNECT"
         const val ACTION_DISCONNECT = "com.vpspilot.vpn.DISCONNECT"
-
-        /** TUN 网卡地址（CIDR） */
-        private const val TUN_ADDRESS_V4 = "10.10.0.2"
-        private const val TUN_PREFIX_V4 = 24
-
-        /** IPv6 地址（可选，隧道支持时启用） */
-        private const val TUN_ADDRESS_V6 = "fd00:1::2"
-        private const val TUN_PREFIX_V6 = 64
-
-        /** DNS 服务器（走隧道） */
-        private const val DNS_V4 = "10.10.0.1"
-
-        /** TUN 的 MTU */
-        private const val TUN_MTU = 1400
-
-        /** 全局状态流（供 UI 订阅） */
-        private val _state = MutableStateFlow<ServiceState>(ServiceState.Idle)
-        val serviceState: StateFlow<ServiceState> = _state.asStateFlow()
-
-        /** 当前 TUN 文件描述符 */
-        private val _tunFd = MutableStateFlow<Int?>(null)
-        val tunFd: StateFlow<Int?> = _tunFd.asStateFlow()
+        val tunFd = MutableStateFlow<Int?>(null)
+        val failure = MutableStateFlow<String?>(null)
+        val activeId = MutableStateFlow<Long?>(null)
     }
-
-    /** 服务内部状态 */
-    sealed interface ServiceState {
-        data object Idle : ServiceState
-        data class Running(val startedAt: Long, val interfaceName: String?) : ServiceState
-        data class Failed(val message: String) : ServiceState
-    }
-
-    /** 当前 TUN 文件描述符 */
-    private var tunInterface: ParcelFileDescriptor? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        Log.i(TAG, "VpnService created")
-        createNotificationChannel()
-    }
+    private var profileName = "VPS Pilot"
+    private var tun: ParcelFileDescriptor? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var task: Job? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_CONNECT -> startVpn(intent)
-            ACTION_DISCONNECT -> stopVpn()
-            else -> {
-                // 系统重启服务（START_STICKY）：恢复状态
-                Log.i(TAG, "Restarted by system, no action")
-            }
+        if (intent == null || intent.action == ACTION_DISCONNECT) {
+            task?.cancel() ?: stopSelf()
+            return START_NOT_STICKY
         }
-        return START_STICKY
-    }
-
-    /**
-     * 启动 VPN：建立 TUN 并上报 fd 给内核。
-     *
-     * 注意：这里只建 TUN。真正的「连接成功」由内核握手结果决定，
-     * 不能因为 TUN 建立了就把 UI 标成已连接（需求明确要求）。
-     */
-    private fun startVpn(intent: Intent) {
-        try {
-            startForeground(NOTIFICATION_ID, buildNotification("正在连接…"))
-
-            val builder = Builder()
-
-            // ── 地址 ──
-            builder.addAddress(TUN_ADDRESS_V4, TUN_PREFIX_V4)
-            // IPv6 仅在需要时启用（避免部分网络下拖慢握手）
-            val enableV6 = intent.getBooleanExtra("ipv6", false)
-            if (enableV6) {
-                builder.addAddress(TUN_ADDRESS_V6, TUN_PREFIX_V6)
-                builder.addRoute("::", 0)
-            }
-
-            // ── 路由 ──
-            // 捕获全部 IPv4（0.0.0.0/0）
-            builder.addRoute("0.0.0.0", 0)
-
-            // ── DNS ──
-            builder.addDnsServer(DNS_V4)
-
-            // ── MTU ──
-            builder.setMtu(TUN_MTU)
-
-            // ── 会话名（用于系统设置里显示） ──
-            builder.setSession("VPS Pilot")
-
-            // ── 强制排除自身，防止路由环路（需求要求） ──
-            // 不排除的话，本应用自己的网络请求会再次进入 TUN → 死循环
-            @Suppress("DEPRECATION")
-            runCatching { builder.addDisallowedApplication(packageName) }
-
-            // ── 分应用代理 ──
-            val onlyApps = intent.getStringArrayListExtra("onlyApps")
-            val excludeApps = intent.getStringArrayListExtra("excludeApps")
-
-            if (!onlyApps.isNullOrEmpty()) {
-                // 仅指定应用走代理
-                onlyApps.forEach { pkg ->
-                    runCatching { builder.addAllowedApplication(pkg) }
+        if (task?.isCompleted == false) return START_NOT_STICKY
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification(uiText("正在建立 VPN", "Starting VPN")))
+        failure.value = null
+        val id = intent.getLongExtra("nodeId", -1)
+        activeId.value = id
+        val prefs = getSharedPreferences("vpn_route", 0)
+        val rules = prefs.getBoolean("rules", true)
+        val mode = com.vpspilot.core.model.DirectAppPolicy.mode(rules, isLockdownEnabled,
+            prefs.getBoolean(com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS, true))
+        task = scope.launch {
+            try {
+                val node = requireNotNull(repo.getNode(id))
+                check(VpnService.prepare(this@VpsPilotVpnService) == null)
+                profileName = node.name.replace('\n', ' ').trim().take(80).ifBlank { "VPS Pilot" }
+                val builder = Builder().setSession(profileName).setMtu(1400)
+                    .addAddress("10.10.0.2", 32).addRoute("0.0.0.0", 0)
+                    .addAddress("fd00:1::2", 128).addRoute("::", 0)
+                    .addDnsServer("1.1.1.1").addDnsServer("8.8.8.8")
+                    .setMetered(false) // inherit the cost of the underlying network
+                    .addDisallowedApplication(packageName)
+                val direct = com.vpspilot.core.model.DirectAppPolicy.select(
+                    rules, isLockdownEnabled,
+                    prefs.getStringSet(com.vpspilot.core.model.DirectAppPolicy.KEY, emptySet()).orEmpty(), packageName
+                )
+                for (pkg in direct) {
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                        // An uninstalled app must not prevent VPN startup.
+                    }
                 }
-            } else if (!excludeApps.isNullOrEmpty()) {
-                // 指定应用不走代理
-                excludeApps.forEach { pkg ->
-                    runCatching { builder.addDisallowedApplication(pkg) }
+                val descriptor = checkNotNull(builder.establish())
+                tun = descriptor
+                tunFd.value = descriptor.fd
+                if (!engine.start(node, repo.credentialResolver(), mode)) {
+                    failure.value = (engine.state.value as? com.vpspilot.core.model.VpnState.Error)?.message ?: uiText("内核未启动", "Core did not start")
+                    return@launch
+                }
+                updateNotification(if (rules) uiText("系统 VPN 已启动 · 规则代理", "VPN active · Rules") else uiText("系统 VPN 已启动 · 全局代理", "VPN active · Global"))
+                engine.awaitTermination()
+                failure.value = uiText("内核已停止", "Core stopped")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure.value = uiText("VPN 建立失败（${e.javaClass.simpleName}）", "VPN failed (${e.javaClass.simpleName})")
+            } finally {
+                withContext(NonCancellable) {
+                    runCatching { engine.stop() }
+                    tunFd.value = null
+                    runCatching { tun?.close() }
+                    tun = null
+                    activeId.value = null
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                 }
             }
-
-            // 建立 TUN
-            tunInterface = builder.establish()
-            val fd = tunInterface?.fd
-
-            if (fd == null || fd < 0) {
-                _state.value = ServiceState.Failed("建立 TUN 失败（可能权限被拒）")
-                updateNotification("VPN 启动失败")
-                stopSelf()
-                return
-            }
-
-            _tunFd.value = fd
-            _state.value = ServiceState.Running(
-                startedAt = System.currentTimeMillis(),
-                interfaceName = null   // Android 不直接暴露网卡名
-            )
-            updateNotification("已连接")
-
-            Log.i(TAG, "TUN established, fd=$fd")
-        } catch (e: Exception) {
-            Log.e(TAG, "startVpn failed", e)
-            _state.value = ServiceState.Failed(e.message ?: "启动失败")
-            stopSelf()
         }
+        return START_NOT_STICKY
     }
 
-    /**
-     * 停止 VPN：关闭 TUN 并销毁服务。
-     */
-    private fun stopVpn() {
-        try {
-            runCatching { tunInterface?.close() }
-            tunInterface = null
-            _tunFd.value = null
-            _state.value = ServiceState.Idle
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            Log.i(TAG, "VPN stopped")
-        } catch (e: Exception) {
-            Log.e(TAG, "stopVpn failed", e)
-        }
-    }
-
+    override fun onRevoke() { task?.cancel() ?: stopSelf() }
     override fun onDestroy() {
+        scope.cancel()
         super.onDestroy()
-        runCatching { tunInterface?.close() }
-        tunInterface = null
-        _state.value = ServiceState.Idle
-        Log.i(TAG, "VpnService destroyed")
     }
-
-    /**
-     * 系统撤销 VPN 权限时回调。
-     *
-     * 需求要求：VPN 权限被撤销后的状态处理。
-     */
-    override fun onRevoke() {
-        Log.w(TAG, "VPN permission revoked by system")
-        stopVpn()
-        super.onRevoke()
-    }
-
-    // ── 通知 ──
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 NOTIFICATION_CHANNEL_ID,
-                "VPN 状态",
+                uiText("VPN 状态", "VPN status"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "显示 VPN 连接状态"
+                description = uiText("显示 VPN 连接状态", "VPN connection status")
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)
@@ -248,13 +148,20 @@ class VpsPilotVpnService : VpnService() {
         )
 
         return builder
-            .setContentTitle("VPS Pilot")
+            .setContentTitle(profileName)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                }
+            }
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "断开",
+                uiText("断开", "Disconnect"),
                 disconnectIntent
             )
             .setOngoing(true)

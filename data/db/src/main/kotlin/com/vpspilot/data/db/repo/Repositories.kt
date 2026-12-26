@@ -38,7 +38,9 @@ class RoomServerRepository @Inject constructor(
                     host = it.host,
                     port = it.port,
                     username = it.username,
-                    credentialAlias = it.credentialAlias
+                    credentialAlias = it.credentialAlias,
+                    authType = it.authType,
+                    pinnedFingerprint = it.hostKeyFingerprint
                 )
             }
         }
@@ -53,7 +55,8 @@ class RoomServerRepository @Inject constructor(
  */
 @Singleton
 class RoomNodeRepository @Inject constructor(
-    private val nodeDao: NodeDao
+    private val nodeDao: NodeDao,
+    private val credentials: com.vpspilot.core.security.CredentialStore
 ) : NodeRepository {
 
     override fun observeNodes(): Flow<List<NodeListItem>> =
@@ -78,7 +81,7 @@ class RoomNodeRepository @Inject constructor(
         nodeDao.getById(id)?.toModel()
 
     override fun credentialResolver(): NodeCredentialResolver =
-        NodeCredentialResolver { node -> node.credentialAlias.takeIf { it.isNotBlank() } }
+        NodeCredentialResolver { node -> node.credentialAlias.takeIf { it.isNotBlank() }?.let(credentials::get) }
 }
 
 /**
@@ -96,5 +99,19 @@ private fun NodeEntity.toModel(): ProxyNode = ProxyNode(
         .getOrDefault(NodeSecurity.NONE),
     transport = runCatching { NodeTransport.valueOf(transport) }
         .getOrDefault(NodeTransport.TCP),
-    sni = sni
+    sni = sni,
+    realityPublicKey = realityPublicKey,
+    realityShortId = realityShortId,
+    realityFingerprint = realityFingerprint,
+    wsPath = wsPath,
+    wsHost = wsHost,
+    grpcServiceName = grpcServiceName,
+    vlessFlow = vlessFlow,
+    allowInsecure = allowInsecure,
+    portHopping = portHopping,
+    upMbps = upMbps,
+    downMbps = downMbps,
+    groupId = groupId,
+    createdAt = createdAt,
+    updatedAt = updatedAt
 )

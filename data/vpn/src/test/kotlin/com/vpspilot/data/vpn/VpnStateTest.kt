@@ -7,6 +7,8 @@ import com.vpspilot.core.model.NodeSecurity
 import com.vpspilot.core.model.ProxyNode
 import com.vpspilot.core.model.VpnError
 import com.vpspilot.core.model.VpnState
+import com.vpspilot.core.model.connectionLabel
+import com.vpspilot.core.model.isActiveConnection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,10 +18,24 @@ import org.junit.Test
  * VPN 状态机与引擎接口的单元测试（纯 JVM，不依赖 Android）。
  *
  * 重点验证需求中的硬性约束：
- * - 状态机包含全部 7 个状态
+ * - 状态机包含全部 8 个状态
  * - 「已连接」必须由内核确认，不能因调用 start() 就成立
  */
 class VpnStateTest {
+    @Test fun sharedConnectionStatusTracksEngine() {
+        val connected = VpnState.Connected("A", "VLESS")
+        val local = VpnState.ProxyOnly("B")
+        assertTrue(connected.isActiveConnection)
+        assertTrue(local.isActiveConnection)
+        assertFalse(connected.connectionLabel() == local.connectionLabel())
+        listOf(VpnState.Disconnected, VpnState.Preparing, VpnState.Connecting("A", "VLESS"),
+            VpnState.Reconnecting("A"), VpnState.Disconnecting,
+            VpnState.Error("test", VpnError.CORE_START_FAILED)).forEach {
+            assertFalse(it.isActiveConnection)
+            assertFalse(it.connectionLabel() == connected.connectionLabel())
+        }
+    }
+
 
     private fun node(
         id: Long = 1L,
@@ -38,9 +54,10 @@ class VpnStateTest {
     )
 
     @Test
-    fun `状态机包含全部七个状态`() {
-        // 需求要求的 7 个状态
+    fun `状态机包含全部八个状态`() {
+        // 需求要求的 8 个状态
         val states = listOf(
+            VpnState.ProxyOnly("n"),
             VpnState.Disconnected,
             VpnState.Preparing,
             VpnState.Connecting("n", "VLESS"),
@@ -49,7 +66,7 @@ class VpnStateTest {
             VpnState.Disconnecting,
             VpnState.Error("e", VpnError.UNKNOWN)
         )
-        assertEquals(7, states.size)
+        assertEquals(8, states.size)
         // 每个都是 VpnState 的子类型
         states.forEach { assertTrue(it is VpnState) }
     }

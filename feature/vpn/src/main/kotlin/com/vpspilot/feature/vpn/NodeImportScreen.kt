@@ -1,8 +1,10 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,11 +52,11 @@ fun NodeImportScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "导入节点",
+                text = uiText("导入节点", "Import nodes"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = onCancel) { Text("取消") }
+            TextButton(onClick = onCancel) { Text(uiText("取消", "Cancel")) }
         }
 
         Column(
@@ -64,30 +66,38 @@ fun NodeImportScreen(
                 .padding(horizontal = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            ImportActions { links ->
+                input = links
+                parsed = NodeUriParser.parseAll(links)
+            }
             FormTextField(
-                label = "分享链接（可粘贴多行）",
+                modifier = Modifier.heightIn(max = 165.dp),
+                label = uiText("分享链接（可粘贴多行）", "Share links (one per line)"),
                 value = input,
                 onValueChange = {
-                    input = it
+                    input = it.take(com.vpspilot.data.vpn.imports.NodeLinkCodec.LIMIT)
                     parsed = null
                 },
                 singleLine = false,
                 placeholder = "vless://...\nhysteria2://...",
-                helper = "每行一个链接。支持 vless:// 和 hysteria2://"
+                helper = uiText("每行一个链接。支持 vless:// 和 hysteria2://", "Supports vless:// and hysteria2://")
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
-                    onClick = { parsed = NodeUriParser.parseAll(input) },
+                    onClick = {
+                        parsed = runCatching { NodeUriParser.parseAll(com.vpspilot.data.vpn.imports.NodeLinkCodec.normalize(input)) }
+                            .getOrElse { emptyList<com.vpspilot.data.vpn.imports.ParsedNodeUri>() to listOf(UriParseResult.Failure(uiText("格式无效或超出 1000 行", "Invalid format or over 1000 lines"), "")) }
+                    },
                     modifier = Modifier.weight(1f),
                     enabled = input.isNotBlank()
-                ) { Text("解析") }
+                ) { Text(uiText("解析", "Parse")) }
             }
 
             parsed?.let { (nodes, failures) ->
                 if (nodes.isNotEmpty()) {
                     Text(
-                        text = "解析成功 ${nodes.size} 个",
+                        text = uiText("解析成功 ${nodes.size} 个", "Parsed ${nodes.size}"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -102,7 +112,7 @@ fun NodeImportScreen(
 
                 if (failures.isNotEmpty()) {
                     Text(
-                        text = "失败 ${failures.size} 条",
+                        text = uiText("失败 ${failures.size} 条", "Failed ${failures.size}"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 8.dp)
@@ -122,12 +132,12 @@ fun NodeImportScreen(
             modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(uiText("取消", "Cancel")) }
             Button(
                 onClick = { parsed?.first?.let { onImport(it) } },
                 modifier = Modifier.weight(1f),
                 enabled = parsed?.first?.isNotEmpty() == true
-            ) { Text("导入") }
+            ) { Text(uiText("导入", "Import")) }
         }
     }
 }

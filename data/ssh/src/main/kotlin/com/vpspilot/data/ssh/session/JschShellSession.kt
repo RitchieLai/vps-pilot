@@ -4,7 +4,7 @@ import com.jcraft.jsch.ChannelShell
 import com.jcraft.jsch.Session
 import com.vpspilot.data.ssh.ShellSession
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.withContext
@@ -37,7 +37,9 @@ class JschShellSession(
         setPty(true)
     }
 
-    private var closed = false
+    private val input = channel.getInputStream()
+    private val outputStream = channel.getOutputStream()
+    @Volatile private var closed = false
 
     init {
         channel.connect(10_000)
@@ -56,7 +58,7 @@ class JschShellSession(
         // ⚠️ channelFlow 的 lambda 里 `channel` 会解析成 ProducerScope.channel，
         // 必须用限定名拿到本类的 JSch channel
         val jschChannel = this@JschShellSession.channel
-        val input: InputStream = jschChannel.getInputStream()
+
         val buf = ByteArray(4096)
 
         try {
@@ -64,16 +66,13 @@ class JschShellSession(
                 val n = runCatching { input.read(buf) }.getOrDefault(-1)
                 if (n <= 0) break
                 // 拷贝一份，避免下次 read 覆盖同一数组
-                trySend(buf.copyOf(n))
+                send(buf.copyOf(n))
             }
         } finally {
             runCatching { jschChannel.disconnect() }
         }
 
-        awaitClose {
-            runCatching { jschChannel.disconnect() }
-        }
-    }
+    }.flowOn(Dispatchers.IO)
 
     override val isAlive: Boolean
         get() = !closed && channel.isConnected && !channel.isClosed
@@ -82,7 +81,7 @@ class JschShellSession(
         withContext(Dispatchers.IO) {
             if (closed) return@withContext
             runCatching {
-                val out: OutputStream = this@JschShellSession.channel.getOutputStream()
+                val out = outputStream
                 out.write(data)
                 out.flush()
             }

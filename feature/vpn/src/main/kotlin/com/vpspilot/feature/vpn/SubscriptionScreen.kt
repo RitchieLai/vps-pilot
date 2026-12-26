@@ -1,5 +1,6 @@
 package com.vpspilot.feature.vpn
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,11 +70,11 @@ fun SubscriptionScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "订阅管理",
+                text = uiText("订阅管理", "Subscriptions"),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            TextButton(onClick = onBack) { Text("返回") }
+            TextButton(onClick = onBack) { Text(uiText("返回", "Back")) }
         }
 
         LazyColumn(
@@ -84,32 +85,32 @@ fun SubscriptionScreen(
                 VpsCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "添加订阅",
+                            text = uiText("添加订阅", "Add subscription"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         FormTextField(
-                            label = "名称",
+                            label = uiText("名称", "Name"),
                             value = name,
                             onValueChange = { name = it },
-                            placeholder = "我的订阅"
+                            placeholder = uiText("我的订阅", "My subscription")
                         )
                         FormTextField(
-                            label = "订阅地址",
+                            label = uiText("订阅地址", "Subscription URL"),
                             value = url,
                             onValueChange = { url = it },
                             placeholder = "https://example.com/subscribe",
-                            helper = "地址会加密存储，不落明文"
+                            helper = uiText("地址会加密存储，不落明文", "Stored encrypted")
                         )
                         Button(
                             onClick = {
-                                onAdd(name.ifBlank { "未命名订阅" }, url)
+                                onAdd(name.ifBlank { uiText("未命名订阅", "Untitled subscription") }, url)
                                 name = ""
                                 url = ""
                             },
                             enabled = url.isNotBlank() && !isUpdating,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (isUpdating) "更新中…" else "添加并更新") }
+                        ) { Text(if (isUpdating) uiText("更新中…", "Updating…") else uiText("添加并更新", "Add and update")) }
                     }
                 }
             }
@@ -128,7 +129,7 @@ fun SubscriptionScreen(
                 item {
                     VpsCard {
                         Text(
-                            text = "还没有订阅",
+                            text = uiText("还没有订阅", "No subscriptions"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -144,7 +145,7 @@ fun SubscriptionScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "节点 ${sub.nodeCount} · 上次更新 ${formatTime(sub.lastUpdated)}",
+                                text = uiText("节点 ${sub.nodeCount} · 上次更新 ${formatTime(sub.lastUpdated)}", "${sub.nodeCount} nodes · Last update ${formatTime(sub.lastUpdated)}"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -156,8 +157,8 @@ fun SubscriptionScreen(
                                 OutlinedButton(
                                     onClick = { onUpdate(sub.id) },
                                     enabled = !isUpdating
-                                ) { Text("更新") }
-                                TextButton(onClick = { onDelete(sub.id) }) { Text("删除") }
+                                ) { Text(uiText("更新", "Update")) }
+                                TextButton(onClick = { onDelete(sub.id) }) { Text(uiText("删除", "Delete")) }
                             }
                         }
                     }
@@ -168,7 +169,7 @@ fun SubscriptionScreen(
 }
 
 private fun formatTime(ms: Long): String {
-    if (ms <= 0) return "从未"
+    if (ms <= 0) return uiText("从未", "Never")
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
         .format(java.util.Date(ms))
 }

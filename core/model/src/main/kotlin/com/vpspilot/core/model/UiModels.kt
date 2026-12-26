@@ -37,7 +37,7 @@ data class DashboardData(
     val currentServerId: Long? = null,
 
     /** 服务器显示名 */
-    val serverName: String = "未选择服务器",
+    val serverName: String = uiText("未选择服务器", "No server selected"),
 
     /** 服务器地址（已脱敏显示） */
     val serverEndpoint: String = "",
@@ -130,6 +130,7 @@ data class ServerListItem(
     val endpoint: String,
     val isOnline: Boolean?,
     val sshLatencyMs: Int? = null,
+    val sshTimedOut: Boolean = false,
     val cpuPercent: Float = 0f,
     val groupName: String? = null,
     /** 供 SSH 连接使用（不从 endpoint 反解析，避免 IPv6 歧义） */
@@ -137,7 +138,9 @@ data class ServerListItem(
     val port: Int = 22,
     val username: String = "",
     /** Keystore 中凭据的别名 */
-    val credentialAlias: String = ""
+    val credentialAlias: String = "",
+    val authType: String = "PASSWORD",
+    val pinnedFingerprint: String? = null
 )
 
 /**
@@ -154,3 +157,10 @@ data class NodeListItem(
     val isSelected: Boolean = false,
     val isOnline: Boolean? = null
 )
+
+/** Set from the Activity configuration after AppCompat applies per-app locales. */
+object AppLanguage {
+    @Volatile var english = false
+}
+
+fun uiText(zh: String, en: String): String = if (AppLanguage.english) en else zh

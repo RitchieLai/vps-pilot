@@ -16,12 +16,15 @@ sealed interface VpnState {
     /** 连接中（内核已启动，正在与节点握手） */
     data class Connecting(val nodeName: String, val protocol: String) : VpnState
 
+    data class ProxyOnly(val nodeName: String) : VpnState
+
     /** 已连接 */
     data class Connected(
         val nodeName: String,
         val protocol: String,
         val exitIp: String? = null,
-        val connectedSince: Long = 0L
+        val connectedSince: Long = 0L,
+        val exitQueryPort: Int? = null
     ) : VpnState
 
     /** 重连中（网络切换等原因） */
@@ -37,30 +40,31 @@ sealed interface VpnState {
 /**
  * VPN 错误类型。
  */
-enum class VpnError(val displayName: String) {
+enum class VpnError(private val zh: String, private val en: String) {
     /** 用户未授予 VPN 权限 */
-    PERMISSION_DENIED("未获得 VPN 权限"),
+    PERMISSION_DENIED("未获得 VPN 权限", "VPN permission denied"),
 
     /** VPN 权限被系统撤销 */
-    PERMISSION_REVOKED("VPN 权限被撤销"),
+    PERMISSION_REVOKED("VPN 权限被撤销", "VPN permission revoked"),
 
     /** 内核启动失败 */
-    CORE_START_FAILED("内核启动失败"),
+    CORE_START_FAILED("内核启动失败", "Core failed to start"),
 
     /** 配置无效 */
-    INVALID_CONFIG("节点配置无效"),
+    INVALID_CONFIG("节点配置无效", "Invalid node configuration"),
 
     /** 节点不可达 / 握手失败 */
-    HANDSHAKE_FAILED("节点握手失败"),
+    HANDSHAKE_FAILED("节点握手失败", "Node handshake failed"),
 
     /** 节点认证失败 */
-    AUTH_FAILED("认证失败"),
+    AUTH_FAILED("认证失败", "Authentication failed"),
 
     /** 路由设置失败（可能与现有 VPN 冲突） */
-    ROUTE_SETUP_FAILED("路由设置失败"),
+    ROUTE_SETUP_FAILED("路由设置失败", "Routing setup failed"),
 
     /** 未知错误 */
-    UNKNOWN("未知错误")
+    UNKNOWN("未知错误", "Unknown error");
+    val displayName get() = uiText(zh, en)
 }
 
 /**
@@ -86,6 +90,8 @@ data class VpnHealth(
 sealed interface RouteMode {
     /** 全局代理：所有流量走 VPN */
     data object Global : RouteMode
+    data object Rules : RouteMode
+    data object RulesProxyDns : RouteMode
 
     /** 仅指定应用走代理 */
     data class OnlyApps(val packages: List<String>) : RouteMode
@@ -116,6 +122,7 @@ object AlwaysBypassApps {
  * 实现者：XrayVpnEngine（基于 libv2ray.aar）
  */
 interface VpnEngine {
+    fun readSessionTraffic(session: VpnState.Connected): VpnTraffic? = null
 
     /** 当前状态（UI 订阅这个） */
     val state: kotlinx.coroutines.flow.StateFlow<VpnState>
@@ -146,12 +153,17 @@ interface VpnEngine {
     /** 检查当前是否运行中 */
     fun isRunning(): Boolean
 
+    /** Implementations may use native stop events to avoid frequent checks. */
+    suspend fun awaitTermination() {
+        while (isRunning()) kotlinx.coroutines.delay(30_000L)
+    }
+
     /**
      * 独立测试某个节点的连通性。
      *
      * 需求要求：**测试节点 B 时不能影响当前正在使用的节点 A**。
      */
-    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver): NodeLatencyResult?
+    suspend fun testNodeLatency(node: ProxyNode, credentials: NodeCredentialResolver, url: String = "https://www.gstatic.com/generate_204"): NodeLatencyResult?
 
     /**
      * 启动循环测速（不改变当前 VPN）。
@@ -197,3 +209,32 @@ data class NodeLatencyResult(
     val exitIp: String? = null,
     val testedAt: Long = System.currentTimeMillis()
 )
+
+/** Shared by both screens. A service request alone does not mean connected. */
+val VpnState.isActiveConnection: Boolean
+    get() = this is VpnState.Connected || this is VpnState.ProxyOnly
+
+fun VpnState.connectionLabel(): String = when (this) {
+    VpnState.Disconnected -> uiText("未连接", "Disconnected")
+    VpnState.Preparing -> uiText("准备中…", "Preparing…")
+    is VpnState.Connecting -> uiText("连接中…", "Connecting…")
+    is VpnState.Connected -> uiText("VPN 已启动", "VPN active")
+    is VpnState.ProxyOnly -> uiText("仅本机代理 · 非系统 VPN", "Local proxy only")
+    is VpnState.Reconnecting -> uiText("重连中…", "Reconnecting…")
+    VpnState.Disconnecting -> uiText("断开中…", "Disconnecting…")
+    is VpnState.Error -> uiText("连接失败", "Connection failed")
+}
+
+object DirectAppPolicy {
+    const val SPLIT_DNS = "split_dns"
+    fun mode(rules: Boolean, lockdown: Boolean, splitDns: Boolean): RouteMode = when {
+        !rules -> RouteMode.Global
+        lockdown || !splitDns -> RouteMode.RulesProxyDns
+        else -> RouteMode.Rules
+    }
+    const val KEY = "direct_packages"
+    fun select(rules: Boolean, lockdown: Boolean, packages: Set<String>, own: String): Set<String> =
+        if (!rules || lockdown) emptySet() else packages.filterTo(mutableSetOf()) {
+            it != own && it.isNotBlank() && it != "android"
+        }
+}

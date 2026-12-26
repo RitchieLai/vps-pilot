@@ -1,6 +1,7 @@
 package com.vpspilot.core.design.theme
 
 import android.app.Activity
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +47,7 @@ enum class ThemeMode {
  */
 private val DarkColors = darkColorScheme(
     primary = BrandBlue,
-    onPrimary = Color.White,
+    onPrimary = Color(0xFF001D39),
     primaryContainer = BrandBlueDark,
     onPrimaryContainer = Color.White,
     secondary = BrandCyan,
@@ -67,8 +68,8 @@ private val DarkColors = darkColorScheme(
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant,
 
-    error = StatusBad,
-    onError = Color.White,
+    error = Color(0xFFFF8984),
+    onError = Color(0xFF380007),
     errorContainer = StatusBadDark,
     onErrorContainer = Color.White
 )
@@ -99,7 +100,7 @@ private val LightColors = lightColorScheme(
     outline = LightOutline,
     outlineVariant = LightOutlineVariant,
 
-    error = StatusBadDark,
+    error = Color(0xFFAB202C),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002)
@@ -119,29 +120,29 @@ val AppTypography = Typography(
         letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineSmall = TextStyle(
         fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp
     ),
     titleLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp
+        fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp
+        fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp
     ),
     titleSmall = TextStyle(
         fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp
     ),
     bodyLarge = TextStyle(
-        fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp
+        fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 23.sp
     ),
     bodyMedium = TextStyle(
-        fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp
+        fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp
     ),
     bodySmall = TextStyle(
-        fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp
+        fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
         fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp
@@ -150,7 +151,7 @@ val AppTypography = Typography(
         fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp
+        fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp
     )
 )
 
@@ -190,7 +191,10 @@ fun VpsPilotTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view)
-                .isAppearanceLightStatusBars = !darkTheme
+                .apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
         }
     }
 
@@ -200,4 +204,19 @@ fun VpsPilotTheme(
         shapes = AppShapes,
         content = content
     )
+}
+
+/** Text and symbol colors follow the app's selected appearance, including manual overrides. */
+val PilotSuccess: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xFF60DE93) else Color(0xFF096332)
+
+val PilotWarning: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xFFFFC66B) else Color(0xFF804500)
+
+@Composable
+fun pilotLatency(ms: Int?): Color = when {
+    ms == null -> MaterialTheme.colorScheme.onSurfaceVariant
+    ms < 200 -> PilotSuccess
+    ms <= 500 -> PilotWarning
+    else -> MaterialTheme.colorScheme.error
 }

@@ -1,7 +1,14 @@
 package com.vpspilot.feature.settings
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,8 +83,8 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                text = "我的",
-                style = MaterialTheme.typography.titleLarge,
+                text = uiText("设置", "Settings"),
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(vertical = Spacing.lg)
             )
@@ -85,9 +92,9 @@ fun SettingsScreen(
 
         // 外观
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("外观")
+                    SectionTitle(uiText("外观", "Appearance"))
                     ThemeOptions(selected = themeMode, onSelect = onThemeChange)
                 }
             }
@@ -95,20 +102,20 @@ fun SettingsScreen(
 
         // 安全
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("安全")
+                    SectionTitle(uiText("安全", "Security"))
                     SettingSwitchRow(
                         icon = Icons.Outlined.Fingerprint,
-                        title = "生物识别保护",
-                        subtitle = "查看凭据、导出配置时需验证身份",
+                        title = uiText("生物识别保护", "Biometric protection"),
+                        subtitle = uiText("启动、后台超过 30 秒及导出节点时验证。可用系统锁屏凭据。", "Verify at launch, after 30 seconds in the background and on export. Device credentials accepted."),
                         checked = biometricEnabled,
                         onCheckedChange = onBiometricToggle
                     )
                     SettingNavRow(
                         icon = Icons.Outlined.Security,
-                        title = "安全中心",
-                        subtitle = "Host Key 指纹、凭据管理",
+                        title = uiText("安全中心", "Security center"),
+                        subtitle = uiText("查看和清除 SSH 主机指纹", "Review and remove trusted SSH host keys"),
                         onClick = onOpenSecurity
                     )
                 }
@@ -117,13 +124,13 @@ fun SettingsScreen(
 
         // 通知
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("通知")
+                    SectionTitle(uiText("通知", "Notifications"))
                     SettingSwitchRow(
                         icon = Icons.Outlined.NotificationsActive,
-                        title = "告警通知",
-                        subtitle = "服务器离线、资源过高、延迟劣化时提醒",
+                        title = uiText("告警通知", "Alerts"),
+                        subtitle = uiText("服务器离线、资源过高、延迟劣化时提醒", "Notify on outages, resource spikes and high latency"),
                         checked = notificationsEnabled,
                         onCheckedChange = onNotificationsToggle
                     )
@@ -133,21 +140,21 @@ fun SettingsScreen(
 
         // 告警阈值
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("告警阈值")
+                    SectionTitle(uiText("告警阈值", "Alert thresholds"))
                     ThresholdSlider(
-                        label = "CPU 使用率",
+                        label = uiText("CPU 使用率", "CPU usage"),
                         value = cpuThreshold,
                         onValueChange = onCpuThresholdChange
                     )
                     ThresholdSlider(
-                        label = "内存使用率",
+                        label = uiText("内存使用率", "Memory usage"),
                         value = memThreshold,
                         onValueChange = onMemThresholdChange
                     )
                     ThresholdSlider(
-                        label = "磁盘使用率",
+                        label = uiText("磁盘使用率", "Disk usage"),
                         value = diskThreshold,
                         onValueChange = onDiskThresholdChange
                     )
@@ -157,21 +164,21 @@ fun SettingsScreen(
 
         // 数据
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("数据")
+                    SectionTitle(uiText("数据", "Data"))
                     ThresholdSlider(
-                        label = "历史数据保留（天）",
+                        label = uiText("历史数据保留（天）", "History retention (days)"),
                         value = retentionDays,
                         minValue = 7,
                         maxValue = 365,
-                        unit = "天",
+                        unit = uiText("天", " days"),
                         onValueChange = onRetentionDaysChange
                     )
                     SettingSwitchRow(
                         icon = Icons.Outlined.Security,
-                        title = "隐私模式",
-                        subtitle = "隐藏 IP 与节点地址的末段显示",
+                        title = uiText("隐私模式", "Privacy mode"),
+                        subtitle = uiText("隐藏 IP 与节点地址的末段显示", "Mask the last part of IP and node addresses"),
                         checked = privacyMode,
                         onCheckedChange = onPrivacyModeChange
                     )
@@ -181,19 +188,19 @@ fun SettingsScreen(
 
         // 通用
         item {
-            VpsCard(contentPadding = PaddingValues(Spacing.lg)) {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
                 Column {
-                    SectionTitle("通用")
+                    SectionTitle(uiText("通用", "General"))
                     SettingNavRow(
                         icon = Icons.Outlined.Language,
-                        title = "语言",
-                        subtitle = "简体中文 / English",
+                        title = uiText("语言", "Language"),
+                        subtitle = uiText("简体中文 / 英语", "Simplified Chinese / English"),
                         onClick = onOpenLanguage
                     )
                     SettingNavRow(
                         icon = Icons.Outlined.Info,
-                        title = "关于 VPS Pilot",
-                        subtitle = "版本信息与开源许可",
+                        title = uiText("关于 VPS Pilot", "About VPS Pilot"),
+                        subtitle = uiText("版本信息与开源许可", "Version and open-source licenses"),
                         onClick = onOpenAbout
                     )
                 }
@@ -206,9 +213,9 @@ fun SettingsScreen(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = Spacing.sm)
+        modifier = Modifier.semantics { heading() }.padding(start = 4.dp, bottom = Spacing.sm)
     )
 }
 
@@ -221,21 +228,22 @@ private fun ThemeOptions(
     onSelect: (ThemeMode) -> Unit
 ) {
     val options = listOf(
-        ThemeMode.SYSTEM to "跟随系统",
-        ThemeMode.LIGHT to "浅色",
-        ThemeMode.DARK to "深色"
+        ThemeMode.SYSTEM to uiText("跟随系统", "System"),
+        ThemeMode.LIGHT to uiText("浅色", "Light"),
+        ThemeMode.DARK to uiText("深色", "Dark")
     )
     options.forEach { (mode, label) ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onSelect(mode) }
+                .selectable(selected = selected == mode, role = Role.RadioButton, onClick = { onSelect(mode) })
+                .heightIn(min = 48.dp)
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
                 selected = selected == mode,
-                onClick = { onSelect(mode) }
+                onClick = null
             )
             Spacer(Modifier.width(4.dp))
             Text(
@@ -257,14 +265,15 @@ private fun SettingNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(Spacing.lg))
@@ -303,13 +312,15 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(Spacing.lg))
@@ -328,7 +339,7 @@ private fun SettingSwitchRow(
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

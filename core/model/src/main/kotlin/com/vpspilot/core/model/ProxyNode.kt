@@ -78,6 +78,7 @@ data class ProxyNode(
     val wsHost: String? = null,
 
     /** gRPC 服务名 */
+    val vlessFlow: String? = null,
     val grpcServiceName: String? = null,
 
     /** 是否跳过证书校验（自签证书场景，仅限用户自有服务器） */
@@ -104,16 +105,16 @@ data class ProxyNode(
             val parts = server.split(".")
             if (parts.size == 4) "${parts[0]}.***.***.${parts[3]}" else "***"
         } else server
-        val portText = portHopping?.let { "$port (跳跃 $it)" } ?: port.toString()
+        val portText = portHopping?.let { com.vpspilot.core.model.uiText("$port (跳跃 $it)", "$port (hopping $it)") } ?: port.toString()
         return "$host:$portText"
     }
 
     /**
      * 该节点依赖的内核能力是否可用。
-     * Hysteria2 需要 sing-box；Xray 内核不支持。
+     * 保留兼容字段；HY2 已由 Xray 处理。
      */
     val requiresSingBox: Boolean
-        get() = protocol == NodeProtocol.HYSTERIA2
+        get() = false
 }
 
 // VpnState 已移至 VpnEngine.kt（完整 7 态状态机）

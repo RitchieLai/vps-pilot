@@ -6,12 +6,16 @@ import com.vpspilot.core.ui.terminal.TerminalKey
 /**
  * 终端页的 UI 状态。
  */
+data class PendingKey(val host: String, val port: Int, val type: String, val fp: String)
+
 data class TerminalUiState(
+    val revision: Long = 0,
+    val pendingKey: PendingKey? = null,
     /** 终端缓冲区（持有渲染内容） */
     val buffer: TerminalBuffer = TerminalBuffer(),
 
     /** 连接状态文字 */
-    val connectionStatus: String = "未连接",
+    val connectionStatus: String = com.vpspilot.core.model.uiText("未连接", "Disconnected"),
 
     /** 是否已连接 */
     val connected: Boolean = false,
