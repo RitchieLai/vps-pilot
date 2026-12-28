@@ -252,7 +252,8 @@ fun VpsPilotMainScreen(
                     onSelectNode = vpnVm::selectNode,
                     onToggleConnection = toggleVpn,
                     onTestAll = vpnVm::testAll,
-                    onAddNode = { navController.navigate("node_form") },
+                    onAddNode = { navController.navigate("node_form/new") },
+                    onEditNode = { id -> navController.navigate("node_form/$id") },
                     onImportNode = { navController.navigate("node_import") },
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
                     nodeError = nodeError ?: failure ?: (vpnState as? com.vpspilot.core.model.VpnState.Error)?.message
@@ -377,17 +378,55 @@ fun VpsPilotMainScreen(
                 )
             }
             // 节点添加表单
-            composable("node_form") {
+            composable("node_form/{target}") { entry ->
+                val target = requireNotNull(entry.arguments?.getString("target"))
+                val id = if (target == "new") null else target.toLong()
                 val vm: VpnViewModel = hiltViewModel()
                 val saveError by vm.nodeError.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(saveError) {
                     if (saveError != null) android.widget.Toast.makeText(context,
                         saveError, android.widget.Toast.LENGTH_LONG).show()
                 }
-                NodeFormScreen(
+                var initial by remember(target) { mutableStateOf<com.vpspilot.feature.vpn.NodeForm?>(null) }
+                var authorized by remember(target, lockedSetting) { mutableStateOf(id == null || !lockedSetting) }
+                if (!authorized) {
+                    androidx.compose.runtime.DisposableEffect(entry) {
+                        val signal = android.os.CancellationSignal()
+                        val prompt = android.hardware.biometrics.BiometricPrompt.Builder(context)
+                            .setTitle(uiText("验证身份后编辑", "Verify to edit"))
+                            .setDeviceCredentialAllowed(true).build()
+                        prompt.authenticate(signal, context.mainExecutor,
+                            object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
+                                    if (!signal.isCanceled) authorized = true
+                                }
+                                override fun onAuthenticationError(code: Int, message: CharSequence) {
+                                    if (!signal.isCanceled && navController.currentBackStackEntry == entry) navController.popBackStack()
+                                }
+                            })
+                        onDispose { signal.cancel() }
+                    }
+                }
+                androidx.compose.runtime.LaunchedEffect(target, authorized) {
+                    if (authorized) try {
+                        initial = if (id == null) com.vpspilot.feature.vpn.NodeForm() else vm.loadForm(id)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(context, uiText("无法读取节点或凭据", "Could not load node or credentials"), android.widget.Toast.LENGTH_LONG).show()
+                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                    }
+                }
+                val ready = initial
+                if (ready != null && authorized) NodeFormScreen(
+                    initial = ready,
                     onCancel = { navController.popBackStack() },
                     onSave = { form ->
-                        vm.saveNode(form) { navController.popBackStack() }
+                        vm.saveNode(form) {
+                            if (id != null && activeId == id) android.widget.Toast.makeText(context,
+                                uiText("已保存，重新连接后生效", "Saved. Reconnect to apply."), android.widget.Toast.LENGTH_LONG).show()
+                            if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                        }
                     }
                 )
             }

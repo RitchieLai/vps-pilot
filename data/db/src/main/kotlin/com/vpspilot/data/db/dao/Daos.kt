@@ -149,7 +149,7 @@ interface NodeDao {
     suspend fun insert(node: NodeEntity): Long
 
     @Update
-    suspend fun update(node: NodeEntity)
+    suspend fun update(node: NodeEntity): Int
 
     @Query("DELETE FROM node WHERE id = :id")
     suspend fun deleteById(id: Long)

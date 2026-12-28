@@ -28,7 +28,8 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +80,7 @@ fun VpnScreen(
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
     onTestAll: () -> Unit = {},
+    onEditNode: (Long) -> Unit = {},
     onAddNode: () -> Unit = {},
     onImportNode: () -> Unit = {},
     onOpenSubscriptions: () -> Unit = {},
@@ -96,12 +98,13 @@ fun VpnScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = onAddNode,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = uiText("添加节点", "Add node"))
+                Icon(Icons.Default.Add, contentDescription = null)
+                Text(uiText("手动添加", "Manual setup"), Modifier.padding(start = 8.dp))
             }
         }
     ) { innerPadding ->
@@ -162,9 +165,6 @@ fun VpnScreen(
             }
             val locked = isConnected || routeLocked
             val splitKey = com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS
-            val tcpCompat = androidx.compose.runtime.remember(prefs) {
-                androidx.compose.runtime.mutableStateOf(prefs.getBoolean("tcp_compat", false))
-            }
             val splitDns = androidx.compose.runtime.remember(prefs) {
                 androidx.compose.runtime.mutableStateOf(prefs.getBoolean(splitKey, com.vpspilot.core.model.DirectAppPolicy.DEFAULT_SPLIT_DNS))
             }
@@ -182,28 +182,6 @@ fun VpnScreen(
                     )
                 }
                 if (rules.value) DirectAppPicker(prefs, locked)
-            }
-            if (rules.value) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(uiText("DNS 分流", "Split DNS"), modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleSmall)
-                    androidx.compose.material3.Switch(checked = splitDns.value, enabled = !locked,
-                        onCheckedChange = {
-                            prefs.edit().putBoolean(splitKey, it).apply()
-                            splitDns.value = it
-                        })
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(uiText("TCP 兼容（Google 服务）", "TCP compatibility (Google)"),
-                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                androidx.compose.material3.Switch(checked = tcpCompat.value, enabled = !locked,
-                    onCheckedChange = {
-                        prefs.edit().putBoolean("tcp_compat", it).apply()
-                        tcpCompat.value = it
-                    })
             }
             Text(
                 (when {
@@ -239,7 +217,7 @@ fun VpnScreen(
                     EmptyState(
                         title = uiText("暂无节点", "No nodes"),
                         description = uiText("支持手动添加、URI 导入、剪贴板导入和二维码扫描。", "Add a node or import a link."),
-                        actionText = uiText("添加节点", "Add node"),
+                        actionText = uiText("手动添加", "Manual setup"),
                         onAction = onAddNode
                     )
                 }
@@ -255,6 +233,7 @@ fun VpnScreen(
                         NodeRow(
                             node = node,
                             isCurrent = node.id == connectedNodeId,
+                            onEdit = { onEditNode(node.id) },
                             onShare = { sharing.value = node.id },
                             onClick = { onSelectNode(node.id) }
                         )
@@ -350,6 +329,7 @@ private fun VpnStatusCard(
 private fun NodeRow(
     node: NodeListItem,
     isCurrent: Boolean,
+    onEdit: () -> Unit,
     onShare: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -413,6 +393,9 @@ private fun NodeRow(
                 )
             }
 
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Default.Edit, uiText("编辑节点", "Edit node"))
+            }
             IconButton(onClick = onShare) {
                 Icon(Icons.Outlined.Share, uiText("分享配置", "Share configuration"))
             }

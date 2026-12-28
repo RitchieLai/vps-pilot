@@ -189,6 +189,20 @@ fun NodeFormScreen(
                     }
                 }
 
+                if (form.transport == NodeTransportUi.GRPC) {
+                    FormTextField(label = uiText("gRPC 服务名", "gRPC service name"),
+                        value = form.serviceName, onValueChange = { form = form.copy(serviceName = it) })
+                }
+                if (form.transport == NodeTransportUi.TCP && form.security != NodeSecurityUi.NONE) {
+                    FormSectionTitle("Flow")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("", "xtls-rprx-vision", "xtls-rprx-vision-udp443").forEach { mode ->
+                            FilterChip(selected = (form.flow ?: "xtls-rprx-vision") == mode,
+                                onClick = { form = form.copy(flow = mode) },
+                                label = { Text(mode.ifEmpty { uiText("无", "None") }) })
+                        }
+                    }
+                }
                 if (form.transport == NodeTransportUi.WS) {
                     FormTextField(
                         label = uiText("WS 路径", "WS path"),

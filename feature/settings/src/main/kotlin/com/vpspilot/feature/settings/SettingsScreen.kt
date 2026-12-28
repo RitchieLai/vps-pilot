@@ -100,6 +100,28 @@ fun SettingsScreen(
             }
         }
 
+        item {
+            VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {
+                Column {
+                    SectionTitle(uiText("VPN 网络", "VPN network"))
+                    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vpn_route", 0)
+                    val key = com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS
+                    val split = androidx.compose.runtime.remember(prefs) {
+                        androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, com.vpspilot.core.model.DirectAppPolicy.DEFAULT_SPLIT_DNS))
+                    }
+                    val tcp = androidx.compose.runtime.remember(prefs) {
+                        androidx.compose.runtime.mutableStateOf(prefs.getBoolean("tcp_compat", false))
+                    }
+                    SettingSwitchRow(Icons.Outlined.Language, uiText("DNS 分流", "Split DNS"),
+                        uiText("仅规则模式。部分国内服务在本机解析，下次连接生效。", "Rules mode only. Resolve selected domestic services locally on the next connection."),
+                        split.value) { prefs.edit().putBoolean(key, it).apply(); split.value = it }
+                    SettingSwitchRow(Icons.Outlined.Security, uiText("TCP 兼容（Google 服务）", "TCP compatibility (Google)"),
+                        uiText("Google 服务加载异常时可尝试开启，下次连接生效。", "Try if Google services stall. Applies on the next connection."),
+                        tcp.value) { prefs.edit().putBoolean("tcp_compat", it).apply(); tcp.value = it }
+                }
+            }
+        }
+
         // 安全
         item {
             VpsCard(contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.lg)) {

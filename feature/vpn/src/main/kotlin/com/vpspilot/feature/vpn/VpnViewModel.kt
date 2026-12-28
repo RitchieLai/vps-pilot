@@ -108,22 +108,43 @@ class VpnViewModel @Inject constructor(
         }
     }
 
+    suspend fun loadForm(id: Long): NodeForm = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val n = requireNotNull(nodeDao.getById(id))
+        val secret = requireNotNull(credentialStore.get(n.credentialAlias))
+        val (auth, obfs, pin) = if (n.protocol == "HYSTERIA2") HyOptions.unpack(n.credentialAlias, secret)
+            else listOf(secret, "", "")
+        NodeForm(editingId = id, name = n.name, server = n.server, port = n.port.toString(),
+            protocol = NodeProtocolUi.valueOf(n.protocol), security = NodeSecurityUi.valueOf(n.security),
+            transport = NodeTransportUi.valueOf(n.transport), credential = auth, salamander = obfs,
+            pin = pin, hyPorts = n.portHopping.orEmpty(), sni = n.sni.orEmpty(),
+            realityPublicKey = n.realityPublicKey.orEmpty(), realityShortId = n.realityShortId.orEmpty(),
+            realityFingerprint = n.realityFingerprint, wsPath = n.wsPath ?: "/", wsHost = n.wsHost.orEmpty(),
+            serviceName = n.grpcServiceName.orEmpty(), flow = n.vlessFlow)
+    }
+
+    private var saving = false
     fun saveNode(form: NodeForm, onSaved: () -> Unit = {}) {
+        if (saving) return
+        saving = true
         viewModelScope.launch {
+            var pending: String? = null
             _nodeError.value = null
             try {
+                require(NodeFormValidator.validate(form).isEmpty())
+                val old = form.editingId?.let { requireNotNull(nodeDao.getById(it)) }
                 val hy = form.protocol == NodeProtocolUi.HYSTERIA2
                 val alias = (if (hy) HyOptions.PREFIX else "node-") + java.util.UUID.randomUUID()
-                val secret = if (hy) HyOptions.pack(form.credential, form.salamander, form.pin.replace(":", "")) else form.credential
+                val secret = if (hy) HyOptions.pack(form.credential, form.salamander, form.pin.replace(":", "")) else form.credential.trim()
+                pending = alias
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { credentialStore.put(alias, secret) }
 
                 val entity = com.vpspilot.data.db.entity.NodeEntity(
                     name = form.name,
                     protocol = form.protocol.name,
-                    transport = form.transport.name,
+                    transport = if (hy) "TCP" else form.transport.name,
                     security = if (hy) "TLS" else form.security.name,
                     portHopping = form.hyPorts.takeIf { hy && it.isNotBlank() },
-                    server = form.server,
+                    server = form.server.trim(),
                     port = form.port.toIntOrNull() ?: 443,
                     credentialAlias = alias,
                     sni = form.sni.ifBlank { null },
@@ -131,20 +152,32 @@ class VpnViewModel @Inject constructor(
                     realityShortId = form.realityShortId.ifBlank { null },
                     realityFingerprint = form.realityFingerprint.ifBlank { "chrome" },
                     wsPath = form.wsPath.ifBlank { null },
-                    wsHost = form.wsHost.ifBlank { null }
+                    wsHost = form.wsHost.ifBlank { null },
+                    grpcServiceName = form.serviceName.ifBlank { null }, vlessFlow = form.flow
                 )
 
-                val existingId = form.editingId
-                if (existingId != null) {
-                    nodeDao.update(entity.copy(id = existingId))
-                } else {
-                    nodeDao.insert(entity)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                    if (old != null) {
+                        check(nodeDao.update(entity.copy(id = old.id, groupId = old.groupId, sortOrder = old.sortOrder,
+                            createdAt = old.createdAt, upMbps = old.upMbps, downMbps = old.downMbps,
+                            allowInsecure = old.allowInsecure)) == 1)
+                    } else nodeDao.insert(entity)
+                    pending = null
+                    if (old != null && nodeDao.getAll().none { it.credentialAlias == old.credentialAlias }) {
+                        runCatching { credentialStore.remove(old.credentialAlias) }
+                    }
                 }
-                _nodeError.value = null
             } catch (e: Exception) {
                 _nodeError.value = saveFailure(e)
+            } finally {
+                pending?.let { key ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { credentialStore.remove(key) }
+                    }
+                }
+                saving = false
             }
-            if (_nodeError.value == null) onSaved()
+            if (_nodeError.value == null && !kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!.isCancelled) onSaved()
         }
     }
 

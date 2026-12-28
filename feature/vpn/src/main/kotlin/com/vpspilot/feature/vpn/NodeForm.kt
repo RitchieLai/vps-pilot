@@ -27,6 +27,8 @@ data class NodeForm(
     val hyPorts: String = "",
     val pin: String = "",
     val salamander: String = "",
+    val serviceName: String = "",
+    val flow: String? = null,
     val editingId: Long? = null
 ) {
     val isEditing: Boolean get() = editingId != null
@@ -81,8 +83,8 @@ object NodeFormValidator {
             if (form.sni.isBlank()) errors["sni"] = com.vpspilot.core.model.uiText("REALITY 需要填写 SNI", "REALITY requires an SNI")
             if (form.realityPublicKey.isBlank())
                 errors["realityPublicKey"] = com.vpspilot.core.model.uiText("REALITY 需要公钥", "REALITY requires a public key")
-            if (form.realityShortId.isBlank())
-                errors["realityShortId"] = com.vpspilot.core.model.uiText("REALITY 需要 shortId", "REALITY requires a short ID")
+            if (!Regex("(?:[0-9A-Fa-f]{2}){0,8}").matches(form.realityShortId))
+                errors["realityShortId"] = com.vpspilot.core.model.uiText("短 ID 可留空或填写 1–8 字节十六进制", "Use 1–8 hexadecimal bytes or leave blank")
         }
 
         return errors
