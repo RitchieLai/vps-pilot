@@ -163,7 +163,7 @@ fun VpnScreen(
             val locked = isConnected || routeLocked
             val splitKey = com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS
             val splitDns = androidx.compose.runtime.remember(prefs) {
-                androidx.compose.runtime.mutableStateOf(prefs.getBoolean(splitKey, true))
+                androidx.compose.runtime.mutableStateOf(prefs.getBoolean(splitKey, com.vpspilot.core.model.DirectAppPolicy.DEFAULT_SPLIT_DNS))
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,7 +195,7 @@ fun VpnScreen(
             Text(
                 (when {
                     !rules.value -> uiText("VPN 接管的流量全部走代理", "All VPN traffic goes through the proxy")
-                    splitDns.value -> uiText("代理域名经节点解析，其余使用本机 DNS。系统禁止非 VPN 连接时改用代理 DNS。", "Proxy domains use remote DNS, others use the device resolver. Lockdown forces proxy DNS.")
+                    splitDns.value -> uiText("微信等常用国内服务在本机解析，其他 DNS 经节点转发。系统锁定模式下全部经节点解析。", "Local DNS for selected domestic services. Other DNS goes through the node. Lockdown disables local DNS.")
                     else -> uiText("按域名分流，VPN 的 DNS 统一经节点解析。", "Domain routing with all VPN DNS sent through the node.")
                 }) +
                     (if (locked) uiText(" · 断开后可切换", " · Disconnect to switch") else ""),

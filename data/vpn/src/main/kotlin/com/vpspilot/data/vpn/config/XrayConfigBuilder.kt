@@ -20,6 +20,27 @@ import com.vpspilot.data.vpn.imports.HyOptions
  * HY2 使用 Xray 原生 Hysteria 2 传输。
  */
 object XrayConfigBuilder {
+    // Only these services opt into local A/AAAA lookup. All other queries retain
+    // Android's original wire format and DNS destination via the VPN outbound.
+    private val domestic = listOf(
+        "qq.com", "wechat.com", "weixin.com", "qpic.cn",
+        "qlogo.cn", "tenpay.com", "wechatpay.cn", "taobao.com",
+        "alipay.com", "jd.com", "meituan.com", "douyin.com",
+        "bilibili.com", "servicewechat.com", "gtimg.com", "myqcloud.com",
+        "tencent.com", "qqmail.com", "alicdn.com", "tmall.com",
+        "amap.com", "autonavi.com", "jdcloud.com", "360buyimg.com",
+        "dianping.com", "meituan.net", "baidu.com", "bdstatic.com",
+        "hdslb.com", "bilivideo.com", "douyincdn.com", "snssdk.com",
+        "xiaohongshu.com", "xhscdn.com", "pinduoduo.com", "yangkeduo.com",
+        "netease.com", "163.com", "126.com",
+    )
+    private val aiServices = listOf(
+        "chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com",
+        "oaistatsig.com", "cdn.openaimerge.com", "challenges.cloudflare.com",
+        "google.com", "googleapis.com", "gstatic.com", "googleusercontent.com"
+    )
+    private fun domainRules(names: List<String>) = names.joinToString(",") { "\"domain:$it\"" }
+
 
     /**
      * 生成用于「单个节点延迟测速」的配置。
@@ -57,25 +78,14 @@ object XrayConfigBuilder {
             if (proxyDomains != null) {
                 require(systemTun && proxyDomains.isNotEmpty())
                 val safe = Regex("[a-z0-9.-]+")
-                val domains = proxyDomains.joinToString(",") {
-                    require(safe.matches(it))
-                    "\"domain:$it\""
-                }
-                // The app UID is excluded from its own TUN. Localhost uses the underlying
-                // network resolver. Never fall back to it after matching a proxy domain.
-                if (splitDns) {
-                    append(""""dns":{"disableFallbackIfMatch":true,"servers":[""")
-                    for (ip in listOf("1.1.1.1", "8.8.8.8")) {
-                        append("""{"address":"https://$ip/dns-query","domains":[$domains],"skipFallback":true,"tag":"pilot-remote-dns"},""")
-                    }
-                    append(""""localhost"]},""")
-                }
-                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":$splitDns,"destOverride":["http","tls","quic"],"domainsExcluded":["domain:qq.com","domain:wechat.com","domain:weixin.com","domain:qpic.cn","domain:qlogo.cn","domain:tenpay.com","domain:wechatpay.cn","domain:taobao.com","domain:alipay.com","domain:jd.com","domain:meituan.com","domain:douyin.com","domain:bilibili.com"]}}$exitInbound],""")
+                require(proxyDomains.all { safe.matches(it) })
+                val domains = domainRules((proxyDomains + aiServices).distinct())
+                if (splitDns) append(""""dns":{"servers":["localhost"]},""")
+                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":false,"destOverride":["http","tls","quic"],"domainsExcluded":[${domainRules(domestic)}]}}$exitInbound],""")
                 append(""""routing":{"domainStrategy":"AsIs","rules":[""")
                 if (exitQueryPort != null) append("""{"type":"field","inboundTag":["pilot-exit"],"outboundTag":"proxy"},""")
                 if (splitDns) {
                     // Match only Android VPN DNS endpoints; upstream requests cannot loop back.
-                    append("""{"type":"field","inboundTag":["pilot-remote-dns"],"outboundTag":"proxy"},""")
                     append("""{"type":"field","inboundTag":["pilot-tun"],"ip":["1.1.1.1","8.8.8.8"],"network":"tcp,udp","port":"53","outboundTag":"pilot-dns"},""")
                 } else {
                     append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
@@ -101,7 +111,11 @@ object XrayConfigBuilder {
             if (proxyDomains != null) append("""{"tag":"direct","protocol":"freedom","settings":{}},""")
             append(if (node.protocol == NodeProtocol.HYSTERIA2) hysteria(node, credential) else buildOutbound(node, credential))
             if (proxyDomains != null && splitDns) {
-                append(""",{"tag":"pilot-dns","protocol":"dns","settings":{}}""")
+                // "direct" here means forwarding the DNS packet unmodified. dialerProxy
+                // forces that forward through the node, not through the direct outbound.
+                append(""",{"tag":"pilot-dns","protocol":"dns","streamSettings":{"sockopt":{"dialerProxy":"proxy"}},"settings":{"rules":[""")
+                append("""{"action":"hijack","qType":"1,28","domain":[${domainRules(domestic)}]},""")
+                append("""{"action":"direct"}]}}""")
             }
             append("]")
             append("}")

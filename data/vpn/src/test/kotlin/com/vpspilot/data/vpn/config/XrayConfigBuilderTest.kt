@@ -49,18 +49,33 @@ class XrayConfigBuilderTest {
         assertTrue(rules.contains("\"domain:youtube.com\",\"domain:googlevideo.com\""))
         assertTrue(rules.contains("\"sniffing\":{\"enabled\":true"))
         assertTrue(rules.contains(""""port":"53","outboundTag":"pilot-dns""""))
-        assertTrue(rules.contains(""""inboundTag":["pilot-remote-dns"],"outboundTag":"proxy""""))
-        assertTrue(rules.contains(""""routeOnly":true"""))
-        assertTrue(rules.contains(""""disableFallbackIfMatch":true"""))
+        assertTrue(rules.contains(""""dialerProxy":"proxy""""))
+        assertTrue(rules.contains(""""routeOnly":false"""))
         assertTrue(rules.contains(""""localhost"]"""))
-        assertEquals(2, rules.split(""""skipFallback":true""").size - 1)
-        assertEquals(3, rules.split(""""domain:youtube.com","domain:googlevideo.com"""").size - 1)
+        assertFalse(rules.contains("/dns-query"))
+        val local = rules.substringAfter(""""action":"hijack"""").substringBefore("]")
+        assertTrue(local.contains("domain:servicewechat.com") && local.contains("domain:qq.com"))
+        assertTrue(rules.contains(""""action":"direct""""))
+        for (host in listOf("chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com",
+            "google.com", "googleapis.com", "googleusercontent.com", "gstatic.com")) {
+            assertTrue(rules.contains("domain:$host"))
+            assertFalse(local.contains("domain:$host"))
+        }
         for (tun in listOf(true, false)) {
             val config = XrayConfigBuilder.buildForNode(node, "dummy", 10808, systemTun = tun)
             assertFalse(config.contains("freedom"))
             assertFalse(config.contains("routing"))
             assertFalse(config.contains("pilot-dns") || config.contains("localhost"))
         }
+    }
+
+    @Test fun compatibilityModePreservesRawProxyDns() {
+        assertFalse(com.vpspilot.core.model.DirectAppPolicy.DEFAULT_SPLIT_DNS)
+        val config = XrayConfigBuilder.buildForNode(vlessRealityNode(), "fixture", 10808,
+            systemTun = true, proxyDomains = listOf("example.org"), splitDns = false)
+        assertTrue(config.contains("domain:oaistatic.com") && config.contains("domain:googleapis.com"))
+        assertTrue(config.contains(""""routeOnly":false"""))
+        assertFalse(config.contains("dialerProxy") || config.contains("hijack") || config.contains("/dns-query"))
     }
 
     @Test fun proxyDnsCanBeRestoredAndLockdownNeverUsesLocalDns() {
@@ -247,7 +262,7 @@ class XrayConfigBuilderTest {
         }
         val rules = XrayConfigBuilder.buildForNode(node, secret, 10808, systemTun = true, proxyDomains = listOf("example.org"))
         assertTrue(rules.contains("freedom") && rules.contains("hysteriaSettings"))
-        assertTrue(rules.contains("pilot-dns") && rules.contains("pilot-remote-dns"))
+        assertTrue(rules.contains("pilot-dns") && rules.contains("dialerProxy"))
     }
 
     @Test fun legacyHyPasswordAndDefaults() {

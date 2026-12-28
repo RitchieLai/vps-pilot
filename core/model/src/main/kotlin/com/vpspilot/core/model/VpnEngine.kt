@@ -226,7 +226,8 @@ fun VpnState.connectionLabel(): String = when (this) {
 }
 
 object DirectAppPolicy {
-    const val SPLIT_DNS = "split_dns"
+    const val SPLIT_DNS = "split_dns_domestic_v2"
+    const val DEFAULT_SPLIT_DNS = false
     fun mode(rules: Boolean, lockdown: Boolean, splitDns: Boolean): RouteMode = when {
         !rules -> RouteMode.Global
         lockdown || !splitDns -> RouteMode.RulesProxyDns
