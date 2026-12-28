@@ -32,6 +32,6 @@ object VpnModule {
         val domains by lazy {
             context.assets.open("gfw.txt").bufferedReader().use { it.readLines() }
         }
-        return XrayVpnEngine(dir) { domains }
+        return XrayVpnEngine(dir, context.applicationContext) { domains }
     }
 }

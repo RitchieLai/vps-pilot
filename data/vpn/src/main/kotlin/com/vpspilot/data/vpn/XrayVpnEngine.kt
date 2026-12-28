@@ -40,6 +40,7 @@ import java.io.File
  */
 class XrayVpnEngine(
     private val configDir: File,
+    private val appContext: android.content.Context? = null,
     private val loadDomains: () -> List<String>
 ) : VpnEngine {
 
@@ -94,12 +95,21 @@ class XrayVpnEngine(
 
             // 2. 生成 Xray 配置文件
             val exitPort = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
+            val rules = routeMode == RouteMode.Rules || routeMode == RouteMode.RulesProxyDns
+            val cm = if (rules) appContext?.getSystemService(android.net.ConnectivityManager::class.java) else null
+            // Never proxy the shared system download manager by UID.
+            val playUids = if (cm == null) emptySet<Int>() else
+                listOf("com.android.vending", "com.google.android.gms", "com.google.android.gsf")
+                    .mapNotNull { pkg -> runCatching { appContext?.packageManager?.getPackageUid(pkg, 0) }.getOrNull() }
+                    .filter { it >= 10000 }.toSet()
             val configJson = XrayConfigBuilder.buildForNode(
                 exitQueryPort = exitPort,
                 node = node,
                 credential = credential,
                 localSocksPort = 10808, systemTun = true,
-                proxyDomains = if (routeMode == RouteMode.Rules || routeMode == RouteMode.RulesProxyDns) loadDomains() else null,
+                playUids = playUids,
+                tcpCompat = appContext?.getSharedPreferences("vpn_route", 0)?.getBoolean("tcp_compat", false) == true,
+                proxyDomains = if (rules) loadDomains() else null,
                 splitDns = routeMode == RouteMode.Rules
             )
 
@@ -123,7 +133,26 @@ class XrayVpnEngine(
             // tunFd 由 VpsPilotVpnService 建立后通过参数注入；
             // 此处若无 TUN（例如仅做延迟测试），传 -1
             val tunFd = requireNotNull(VpsPilotVpnService.tunFd.value)
-            ctrl.startLoop(configJson, tunFd)
+            if (cm != null && playUids.isNotEmpty()) {
+                ctrl.registerProcessFinder(libv2ray.ProcessFinder { network, src, sport, dst, dport ->
+                    try {
+                        val protocol = when (network) {
+                            "tcp" -> android.system.OsConstants.IPPROTO_TCP
+                            "udp" -> android.system.OsConstants.IPPROTO_UDP
+                            else -> return@ProcessFinder -1L
+                        }
+                        cm.getConnectionOwnerUid(protocol,
+                            java.net.InetSocketAddress(android.net.InetAddresses.parseNumericAddress(src), sport.toInt()),
+                            java.net.InetSocketAddress(android.net.InetAddresses.parseNumericAddress(dst), dport.toInt())
+                        ).toLong()
+                    } catch (_: Exception) { -1L }
+                })
+            }
+            try {
+                ctrl.startLoop(configJson, tunFd)
+            } finally {
+                if (!ctrl.isRunning) ctrl.registerProcessFinder(null)
+            }
             controller = ctrl
 
             // 4. 只有内核报告运行中，才认为已连接
@@ -159,6 +188,7 @@ class XrayVpnEngine(
         _state.value = VpnState.Disconnecting
         runCatching { controller?.stopLoop() }
         stopped.complete(Unit)
+        controller?.registerProcessFinder(null)
         controller = null
         _health.value = VpnHealth()
         _state.value = VpnState.Disconnected

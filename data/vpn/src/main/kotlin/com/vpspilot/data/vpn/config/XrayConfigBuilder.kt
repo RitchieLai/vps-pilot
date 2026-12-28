@@ -63,7 +63,9 @@ object XrayConfigBuilder {
         systemTun: Boolean = false,
         proxyDomains: List<String>? = null,
         exitQueryPort: Int? = null,
-        splitDns: Boolean = true
+        splitDns: Boolean = true,
+        playUids: Set<Int> = emptySet(),
+        tcpCompat: Boolean = false
     ): String {
         return buildString {
             append("{")
@@ -75,23 +77,38 @@ object XrayConfigBuilder {
                 require(systemTun && port in 1024..65535)
                 """,{"tag":"pilot-exit","listen":"127.0.0.1","port":$port,"protocol":"tunnel","settings":{"rewriteAddress":"ipwho.is","rewritePort":443,"allowedNetwork":"tcp"}}"""
             }.orEmpty()
+            val compat = tcpCompat && systemTun
+            val google = listOf("google.com", "googleapis.com", "googleusercontent.com",
+                "gvt1.com", "gvt2.com", "gvt3.com", "ggpht.com", "gstatic.com",
+                "youtube.com", "googlevideo.com", "ytimg.com", "youtubei.googleapis.com")
+            val quicRule = """{"type":"field","inboundTag":["pilot-tun"],"network":"udp","port":"443","domain":[${domainRules(google)}],"outboundTag":"google-quic-off"}"""
+            val dnsRule = """{"type":"field","inboundTag":["pilot-tun"],"ip":["1.1.1.1","8.8.8.8"],"network":"tcp,udp","port":"53","outboundTag":"pilot-dns"}"""
             if (proxyDomains != null) {
                 require(systemTun && proxyDomains.isNotEmpty())
                 val safe = Regex("[a-z0-9.-]+")
                 require(proxyDomains.all { safe.matches(it) })
-                val domains = domainRules((proxyDomains + aiServices).distinct())
+                val domains = domainRules((proxyDomains + aiServices + google).distinct())
                 if (splitDns) append(""""dns":{"servers":["localhost"]},""")
                 append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":false,"destOverride":["http","tls","quic"],"domainsExcluded":[${domainRules(domestic)}]}}$exitInbound],""")
                 append(""""routing":{"domainStrategy":"AsIs","rules":[""")
                 if (exitQueryPort != null) append("""{"type":"field","inboundTag":["pilot-exit"],"outboundTag":"proxy"},""")
-                if (splitDns) {
+                if (compat) append("$quicRule,")
+                if (splitDns || compat) {
                     // Match only Android VPN DNS endpoints; upstream requests cannot loop back.
-                    append("""{"type":"field","inboundTag":["pilot-tun"],"ip":["1.1.1.1","8.8.8.8"],"network":"tcp,udp","port":"53","outboundTag":"pilot-dns"},""")
+                    append("$dnsRule,")
                 } else {
                     append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
                 }
                 append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"853","outboundTag":"proxy"},""")
-                append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}]},""")
+                append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}""")
+                val owners = playUids.filter { it >= 10000 }.sorted().joinToString(",") { "\"$it\"" }
+                if (owners.isNotEmpty()) {
+                    append(""",{"type":"field","inboundTag":["pilot-tun"],"network":"tcp,udp","port":"443,5228-5230","ip":["0.0.0.0/0","::/0"],"process":[$owners],"outboundTag":"proxy"}""")
+                }
+                append("]},")
+            } else if (compat) {
+                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":true,"destOverride":["quic"]}}$exitInbound],""")
+                append(""""routing":{"domainStrategy":"AsIs","rules":[$dnsRule,$quicRule]},""")
             } else if (systemTun) {
                 append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}$exitInbound],""".trimStart())
             } else {
@@ -110,11 +127,13 @@ object XrayConfigBuilder {
             // Xray uses the first outbound for unmatched traffic.
             if (proxyDomains != null) append("""{"tag":"direct","protocol":"freedom","settings":{}},""")
             append(if (node.protocol == NodeProtocol.HYSTERIA2) hysteria(node, credential) else buildOutbound(node, credential))
-            if (proxyDomains != null && splitDns) {
+            if (compat) append(""",{"tag":"google-quic-off","protocol":"blackhole","settings":{}}""")
+            if (proxyDomains != null && splitDns || compat) {
+                val rewrite = if (compat) """"rewriteNetwork":"tcp",""" else ""
                 // "direct" here means forwarding the DNS packet unmodified. dialerProxy
                 // forces that forward through the node, not through the direct outbound.
-                append(""",{"tag":"pilot-dns","protocol":"dns","streamSettings":{"sockopt":{"dialerProxy":"proxy"}},"settings":{"rules":[""")
-                append("""{"action":"hijack","qType":"1,28","domain":[${domainRules(domestic)}]},""")
+                append(""",{"tag":"pilot-dns","protocol":"dns","streamSettings":{"sockopt":{"dialerProxy":"proxy"}},"settings":{${rewrite}"rules":[""")
+                if (proxyDomains != null && splitDns) append("""{"action":"hijack","qType":"1,28","domain":[${domainRules(domestic)}]},""")
                 append("""{"action":"direct"}]}}""")
             }
             append("]")

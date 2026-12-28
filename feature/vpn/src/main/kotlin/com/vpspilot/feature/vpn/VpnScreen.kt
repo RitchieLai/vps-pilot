@@ -162,6 +162,9 @@ fun VpnScreen(
             }
             val locked = isConnected || routeLocked
             val splitKey = com.vpspilot.core.model.DirectAppPolicy.SPLIT_DNS
+            val tcpCompat = androidx.compose.runtime.remember(prefs) {
+                androidx.compose.runtime.mutableStateOf(prefs.getBoolean("tcp_compat", false))
+            }
             val splitDns = androidx.compose.runtime.remember(prefs) {
                 androidx.compose.runtime.mutableStateOf(prefs.getBoolean(splitKey, com.vpspilot.core.model.DirectAppPolicy.DEFAULT_SPLIT_DNS))
             }
@@ -191,6 +194,16 @@ fun VpnScreen(
                             splitDns.value = it
                         })
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(uiText("TCP 兼容（Google 服务）", "TCP compatibility (Google)"),
+                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.Switch(checked = tcpCompat.value, enabled = !locked,
+                    onCheckedChange = {
+                        prefs.edit().putBoolean("tcp_compat", it).apply()
+                        tcpCompat.value = it
+                    })
             }
             Text(
                 (when {

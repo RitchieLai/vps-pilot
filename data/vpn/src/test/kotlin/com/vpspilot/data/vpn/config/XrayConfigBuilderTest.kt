@@ -17,6 +17,31 @@ import com.vpspilot.data.vpn.imports.*
  * 使用字符串断言而非 JSON 解析，以确保字段顺序与格式稳定可预期。
  */
 class XrayConfigBuilderTest {
+    @Test fun optionalTcpCompatibilityStaysInsideVpn() {
+        for (domains in listOf(null, listOf("example.org"))) {
+            val json = XrayConfigBuilder.buildForNode(vlessRealityNode(), "fixture", 10808,
+                systemTun = true, proxyDomains = domains, splitDns = false, tcpCompat = true)
+            assertTrue(json.contains(""""rewriteNetwork":"tcp""""))
+            assertTrue(json.contains("domain:googlevideo.com"))
+            assertTrue(json.contains("dialerProxy"))
+            assertFalse(json.contains("localhost"))
+        }
+    }
+    @Test fun playFallbackOnlyForEligibleOwnersAndRulesTun() {
+        for (split in listOf(true, false)) {
+            val config = XrayConfigBuilder.buildForNode(vlessRealityNode(), "fixture", 10808,
+                systemTun = true, proxyDomains = listOf("example.org"), splitDns = split,
+                playUids = setOf(10502, 0, -1, 10501))
+            assertTrue(config.contains("domain:gvt1.com"))
+            assertTrue(config.contains(""""port":"443,5228-5230","ip":["0.0.0.0/0","::/0"],"process":["10501","10502"],"outboundTag":"proxy""""))
+        }
+        for (domains in listOf(null, listOf("example.org"))) {
+            val config = XrayConfigBuilder.buildForNode(vlessRealityNode(), "fixture", 10808,
+                systemTun = true, proxyDomains = domains, playUids = if (domains == null) setOf(10501) else emptySet())
+            assertFalse(config.contains("\"process\""))
+        }
+    }
+
 
     @Test fun countsProxyOnlyAcrossReads() {
         val first = com.vpspilot.data.vpn.addProxyBytes(com.vpspilot.core.model.VpnTraffic(),

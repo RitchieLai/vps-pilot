@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <queries>
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.google.android.gsf" />
         <package android:name="com.tencent.mm" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
