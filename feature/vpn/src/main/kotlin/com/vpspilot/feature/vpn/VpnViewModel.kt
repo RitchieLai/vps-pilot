@@ -113,7 +113,7 @@ class VpnViewModel @Inject constructor(
         val secret = requireNotNull(credentialStore.get(n.credentialAlias))
         val (auth, obfs, pin) = if (n.protocol == "HYSTERIA2") HyOptions.unpack(n.credentialAlias, secret)
             else listOf(secret, "", "")
-        NodeForm(editingId = id, name = n.name, server = n.server, port = n.port.toString(),
+        NodeForm(editingId = id, originalEmptyShortId = n.security == "REALITY" && n.realityShortId.isNullOrEmpty(), name = n.name, server = n.server, port = n.port.toString(),
             protocol = NodeProtocolUi.valueOf(n.protocol), security = NodeSecurityUi.valueOf(n.security),
             transport = NodeTransportUi.valueOf(n.transport), credential = auth, salamander = obfs,
             pin = pin, hyPorts = n.portHopping.orEmpty(), sni = n.sni.orEmpty(),
