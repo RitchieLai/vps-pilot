@@ -18,7 +18,7 @@ class ServerFormValidatorTest {
         val key = saved.copy(authType = AuthType.PRIVATE_KEY, originalAuth = AuthType.PRIVATE_KEY)
         assertTrue(key.reuseCredential)
         assertFalse(key.copy(passphrase = "changed").reuseCredential)
-        assertFalse(saved.copy(password = "replacement").reuseCredential)
+        assertFalse(saved.copy(password = java.util.UUID.randomUUID().toString()).reuseCredential)
     }
 
 
