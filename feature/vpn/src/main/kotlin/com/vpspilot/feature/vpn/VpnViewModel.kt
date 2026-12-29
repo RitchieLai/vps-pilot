@@ -197,6 +197,22 @@ class VpnViewModel @Inject constructor(
         result.toString()
     }
 
+    suspend fun removeSelected(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            val rows = nodeDao.getAll().filter { it.id in ids }
+            if (VpsPilotVpnService.activeId.value?.let { it in ids } == true) throw com.vpspilot.core.ui.component.ActiveNodeException()
+            if (rows.isNotEmpty()) {
+                nodeDao.removeSelected(rows)
+                val kept = nodeDao.getAll().map { it.credentialAlias }.toSet()
+                rows.map { it.credentialAlias }.distinct().filterNot { it in kept }.forEach { alias ->
+                    runCatching { credentialStore.remove(alias) }
+                }
+            }
+        }
+        
+    }
+
     fun selectNode(id: Long) {
         if (id == _connectedNodeId.value) return
         if (VpsPilotVpnService.activeId.value != null) {

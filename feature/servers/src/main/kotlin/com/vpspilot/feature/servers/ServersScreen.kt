@@ -1,6 +1,7 @@
 package com.vpspilot.feature.servers
 
 import com.vpspilot.core.model.uiText
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ import com.vpspilot.core.ui.component.VpsCard
  */
 @Composable
 fun ServersScreen(
+    onRemove: suspend (Set<Long>) -> Unit,
     modifier: Modifier = Modifier,
     servers: List<ServerListItem> = emptyList(),
     selectedId: Long? = null,
@@ -58,16 +60,25 @@ fun ServersScreen(
     privacyMode: Boolean = false,
     onTerminal: (Long) -> Unit,
     onSelect: (Long) -> Unit = {},
+    onEdit: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
     onRefresh: () -> Unit = {},
     serverError: String? = null
 ) {
+    val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<Long>?>(null) }
+    val all = servers.map { it.id }.toSet()
+    val chosen = selection.value?.intersect(all)
+    androidx.activity.compose.BackHandler(enabled = chosen != null) { selection.value = null }
+    fun toggle(id: Long) {
+        val current = chosen.orEmpty()
+        selection.value = if (id in current) current - id else current + id
+    }
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(
+            if (chosen == null) FloatingActionButton(
                 onClick = onAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -81,6 +92,9 @@ fun ServersScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (chosen != null) {
+                com.vpspilot.core.ui.component.SelectionBar(chosen, all, true, { selection.value = it }, onRemove)
+            } else {
             // 顶部标题行
             Row(
                 modifier = Modifier
@@ -109,6 +123,7 @@ fun ServersScreen(
                 }
             }
 
+            }
             if (servers.isEmpty()) {
                 Column {
                     if (serverError != null) {
@@ -149,12 +164,18 @@ fun ServersScreen(
                         }
                         items(list, key = { it.id }) { server ->
                             ServerCard(
-                                server = server,
-                                selected = server.id == selectedId,
+                                marked = chosen?.contains(server.id),
+                            onHold = { toggle(server.id) },
+                            server = server,
+                                selected = chosen?.contains(server.id) ?: (server.id == selectedId),
                                 privacyMode = privacyMode,
-                                onClick = { onSelect(server.id); onTerminal(server.id) }
+                                onClick = { if (chosen != null) toggle(server.id) else { onSelect(server.id); onTerminal(server.id) } }
                             )
-                            TextButton(onClick = { onTerminal(server.id) }) { Text(uiText("连接 SSH 终端", "SSH terminal")) }
+                            if (chosen == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { onTerminal(server.id) }) { Text(uiText("连接 SSH 终端", "SSH terminal")) }
+                                TextButton(onClick = { onEdit(server.id) }) { Text(uiText("编辑", "Edit")) }
+                                TextButton(onClick = { toggle(server.id) }) { Text(uiText("多选", "Select")) }
+                            }
                         }
                     }
                 }
@@ -167,14 +188,17 @@ fun ServersScreen(
  * 单个服务器卡片。
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ServerCard(
+    marked: Boolean?,
+    onHold: () -> Unit,
     server: ServerListItem,
     selected: Boolean,
     privacyMode: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
-        onClick = onClick,
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onHold),
         shape = RoundedCornerShape(Corners.card),
         color = MaterialTheme.colorScheme.surface,
         border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
@@ -184,7 +208,8 @@ private fun ServerCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 图标方块
+                if (marked != null) androidx.compose.material3.Checkbox(checked = marked, onCheckedChange = null)
+            // 图标方块
                 Surface(
                     shape = RoundedCornerShape(Corners.small),
                     color = MaterialTheme.colorScheme.surfaceVariant,

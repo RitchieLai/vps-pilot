@@ -18,8 +18,12 @@ data class ServerForm(
     val passphrase: String = "",
     val hostKeyFingerprint: String = "",
     /** 是否编辑已有条目 */
-    val editingId: Long? = null
+    val editingId: Long? = null,
+    val originalAuth: AuthType? = null,
+    val originalHost: String = ""
 ) {
+    val reuseCredential: Boolean get() = isEditing && originalAuth == authType && host == originalHost &&
+        (if (authType == AuthType.PASSWORD) password.isEmpty() else privateKey.isEmpty() && passphrase.isEmpty())
     val isEditing: Boolean get() = editingId != null
 }
 
@@ -69,7 +73,7 @@ object ServerFormValidator {
             errors[FormField.USERNAME] = uiText("用户名不能为空", "Username required")
         }
 
-        when (form.authType) {
+        if (!form.reuseCredential) when (form.authType) {
             AuthType.PASSWORD -> {
                 if (form.password.isEmpty()) {
                     errors[FormField.PASSWORD] = uiText("密码不能为空", "Password required")

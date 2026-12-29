@@ -1,6 +1,7 @@
 package com.vpspilot.feature.vpn
 
 import com.vpspilot.core.model.uiText
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,7 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +70,7 @@ import com.vpspilot.core.ui.component.VpsCard
  */
 @Composable
 fun VpnScreen(
+    onRemove: suspend (Set<Long>) -> Unit,
     modifier: Modifier = Modifier,
     nodes: List<NodeListItem> = emptyList(),
     connectedNodeId: Long? = null,
@@ -93,18 +95,25 @@ fun VpnScreen(
     }
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
+    val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<Long>?>(null) }
+    val all = nodes.map { it.id }.toSet()
+    val chosen = selection.value?.intersect(all)
+    androidx.activity.compose.BackHandler(enabled = chosen != null) { selection.value = null }
+    fun toggle(id: Long) {
+        val current = chosen.orEmpty()
+        selection.value = if (id in current) current - id else current + id
+    }
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (chosen == null) FloatingActionButton(
                 onClick = onAddNode,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Text(uiText("手动添加", "Manual setup"), Modifier.padding(start = 8.dp))
+                Icon(Icons.Default.Add, contentDescription = uiText("添加节点", "Add node"))
             }
         }
     ) { innerPadding ->
@@ -113,6 +122,9 @@ fun VpnScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (chosen != null) {
+                com.vpspilot.core.ui.component.SelectionBar(chosen, all, false, { selection.value = it }, onRemove)
+            } else {
             // 顶部标题
             Row(
                 modifier = Modifier
@@ -212,12 +224,13 @@ fun VpnScreen(
                     modifier = Modifier.padding(horizontal = Spacing.xl)
                 )
             }
+            }
             if (nodes.isEmpty()) {
                 Column {
                     EmptyState(
                         title = uiText("暂无节点", "No nodes"),
                         description = uiText("支持手动添加、URI 导入、剪贴板导入和二维码扫描。", "Add a node or import a link."),
-                        actionText = uiText("手动添加", "Manual setup"),
+                        actionText = uiText("添加节点", "Add node"),
                         onAction = onAddNode
                     )
                 }
@@ -231,11 +244,13 @@ fun VpnScreen(
                 ) {
                     items(nodes, key = { it.id }) { node ->
                         NodeRow(
+                            marked = chosen?.contains(node.id),
+                            onHold = { toggle(node.id) },
                             node = node,
-                            isCurrent = node.id == connectedNodeId,
+                            isCurrent = chosen?.contains(node.id) ?: (node.id == connectedNodeId),
                             onEdit = { onEditNode(node.id) },
                             onShare = { sharing.value = node.id },
-                            onClick = { onSelectNode(node.id) }
+                            onClick = { if (chosen == null) onSelectNode(node.id) else toggle(node.id) }
                         )
                     }
                 }
@@ -326,7 +341,10 @@ private fun VpnStatusCard(
  * 单个节点行。
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NodeRow(
+    marked: Boolean?,
+    onHold: () -> Unit,
     node: NodeListItem,
     isCurrent: Boolean,
     onEdit: () -> Unit,
@@ -334,7 +352,7 @@ private fun NodeRow(
     onClick: () -> Unit
 ) {
     Surface(
-        onClick = onClick,
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onHold),
         shape = RoundedCornerShape(Corners.medium),
         color = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
         else MaterialTheme.colorScheme.surface,
@@ -346,6 +364,7 @@ private fun NodeRow(
                 .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (marked != null) androidx.compose.material3.Checkbox(checked = marked, onCheckedChange = null)
             // 地区徽标
             Box(
                 modifier = Modifier
@@ -393,10 +412,10 @@ private fun NodeRow(
                 )
             }
 
-            IconButton(onClick = onEdit) {
+            if (marked == null) IconButton(onClick = onEdit) {
                 Icon(Icons.Default.Edit, uiText("编辑节点", "Edit node"))
             }
-            IconButton(onClick = onShare) {
+            if (marked == null) IconButton(onClick = onShare) {
                 Icon(Icons.Outlined.Share, uiText("分享配置", "Share configuration"))
             }
             // 延迟

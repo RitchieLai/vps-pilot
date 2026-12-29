@@ -116,7 +116,7 @@ fun ServerFormScreen(
             FormTextField(
                 label = uiText("主机地址", "Host"),
                 value = form.host,
-                onValueChange = { form = form.copy(host = it) },
+                onValueChange = { form = form.copy(host = it, hostKeyFingerprint = if (it == initial.host && form.port == initial.port) initial.hostKeyFingerprint else "") },
                 placeholder = uiText("192.0.2.10 或 example.com", "192.0.2.10 or example.com"),
                 error = if (showErrors) errors[FormField.HOST] else null
             )
@@ -124,7 +124,7 @@ fun ServerFormScreen(
             FormTextField(
                 label = uiText("端口", "Port"),
                 value = form.port,
-                onValueChange = { form = form.copy(port = it) },
+                onValueChange = { form = form.copy(port = it, hostKeyFingerprint = if (it == initial.port && form.host == initial.host) initial.hostKeyFingerprint else "") },
                 placeholder = "22",
                 error = if (showErrors) errors[FormField.PORT] else null,
                 keyboardType = KeyboardType.Number
@@ -149,6 +149,11 @@ fun ServerFormScreen(
                 }
             }
 
+            if (form.isEditing) Text(
+                if (form.host == form.originalHost && form.authType == form.originalAuth)
+                    uiText("凭据留空沿用已保存的密码或私钥。更换私钥时请一并填写所需口令。", "Leave blank to keep saved credentials. Supply the passphrase with a replacement key.")
+                else uiText("主机或认证方式已更改，请重新提供凭据。", "Host or authentication changed. Enter credentials again."),
+                style = MaterialTheme.typography.bodySmall)
             when (form.authType) {
                 AuthType.PASSWORD -> FormTextField(
                     label = uiText("密码", "Password"),

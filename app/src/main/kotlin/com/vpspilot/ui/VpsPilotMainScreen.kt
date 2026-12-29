@@ -234,13 +234,19 @@ fun VpsPilotMainScreen(
                     privacyMode = settings.privacyMode,
                     onTerminal = { navController.navigate("terminal/$it") { launchSingleTop = true } },
                     onSelect = vm::select,
-                    onAdd = { navController.navigate("server_form") },
+                    onAdd = { navController.navigate("server_form/new") },
+                    onEdit = { id ->
+                        val edit = { navController.navigate("server_form/$id") }
+                        if (lockedSetting) activity.verify(edit) else edit()
+                    },
+                    onRemove = vm::removeSelected,
                     onRefresh = vm::refresh,
                     serverError = serverError
                 )
             }
             composable(TopLevelDestination.VPN.route) {
                 VpnScreen(
+                    onRemove = vpnVm::removeSelected,
                     requireAuth = lockedSetting,
                     exportLinks = vpnVm::exportLinks,
                     routeLocked = activeId != null,
@@ -325,17 +331,30 @@ fun VpsPilotMainScreen(
                 )
             }
             // 服务器添加表单
-            composable("server_form") {
+            composable("server_form/{target}") { entry ->
                 val vm: ServersViewModel = hiltViewModel()
                 val saveError by vm.serverError.collectAsStateWithLifecycle()
                 androidx.compose.runtime.LaunchedEffect(saveError) {
                     if (saveError != null) android.widget.Toast.makeText(context,
                         uiText("保存未完全成功，请核对输入并检查已保存的条目", "Some entries failed to save. Check the saved entries."), android.widget.Toast.LENGTH_LONG).show()
                 }
-                ServerFormScreen(
+                val target = requireNotNull(entry.arguments?.getString("target"))
+                var initial by remember(target) { mutableStateOf<com.vpspilot.feature.servers.ServerForm?>(null) }
+                androidx.compose.runtime.LaunchedEffect(target) {
+                    try {
+                        initial = if (target == "new") com.vpspilot.feature.servers.ServerForm() else vm.loadForm(target.toLong())
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) {
+                        android.widget.Toast.makeText(context, uiText("无法读取服务器", "Could not load server"), android.widget.Toast.LENGTH_LONG).show()
+                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                    }
+                }
+                val ready = initial
+                if (ready != null) ServerFormScreen(
+                    initial = ready,
                     onCancel = { navController.popBackStack() },
                     onSave = { form ->
-                        vm.saveServer(form) { navController.popBackStack() }
+                        vm.saveServer(form) { if (navController.currentBackStackEntry == entry) navController.popBackStack() }
                     }
                 )
             }

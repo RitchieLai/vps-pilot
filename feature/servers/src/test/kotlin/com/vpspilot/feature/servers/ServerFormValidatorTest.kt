@@ -9,6 +9,18 @@ import org.junit.Test
  * 服务器表单校验器单元测试。
  */
 class ServerFormValidatorTest {
+    @Test fun editingKeepsOnlyMatchingCredentials() {
+        val saved = ServerForm(alias = "A", host = "example.org", username = "user", editingId = 1L,
+            originalHost = "example.org", originalAuth = AuthType.PASSWORD)
+        assertTrue(ServerFormValidator.validate(saved.copy(alias = "B")).isEmpty())
+        assertTrue(FormField.PASSWORD in ServerFormValidator.validate(saved.copy(host = "other.example.org")))
+        assertTrue(FormField.PRIVATE_KEY in ServerFormValidator.validate(saved.copy(authType = AuthType.PRIVATE_KEY)))
+        val key = saved.copy(authType = AuthType.PRIVATE_KEY, originalAuth = AuthType.PRIVATE_KEY)
+        assertTrue(key.reuseCredential)
+        assertFalse(key.copy(passphrase = "changed").reuseCredential)
+        assertFalse(saved.copy(password = "replacement").reuseCredential)
+    }
+
 
     @Test fun escapedClipboardNewlines() {
         val key = "-----BEGIN OPENSSH PRIVATE KEY-----\nYWJj\n-----END OPENSSH PRIVATE KEY-----"
