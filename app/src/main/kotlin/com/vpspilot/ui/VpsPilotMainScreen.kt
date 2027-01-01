@@ -239,7 +239,14 @@ fun VpsPilotMainScreen(
                         val edit = { navController.navigate("server_form/$id") }
                         if (lockedSetting) activity.verify(edit) else edit()
                     },
-                    onRemove = vm::removeSelected,
+                    onRemove = { ids ->
+                        vm.removeSelected(ids)
+                        val history = context.getSharedPreferences("line_history", 0)
+                        val edit = history.edit()
+                        history.all.keys.filter { it.substringBefore(':').toLongOrNull() in ids }.forEach { edit.remove(it) }
+                        edit.apply()
+                    },
+                    vpnActive = activeId != null,
                     onRefresh = vm::refresh,
                     serverError = serverError
                 )

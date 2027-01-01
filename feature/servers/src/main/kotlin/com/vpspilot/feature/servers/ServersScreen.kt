@@ -52,6 +52,7 @@ import com.vpspilot.core.ui.component.VpsCard
  */
 @Composable
 fun ServersScreen(
+    vpnActive: Boolean = false,
     onRemove: suspend (Set<Long>) -> Unit,
     modifier: Modifier = Modifier,
     servers: List<ServerListItem> = emptyList(),
@@ -67,6 +68,10 @@ fun ServersScreen(
 ) {
     val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<Long>?>(null) }
     val all = servers.map { it.id }.toSet()
+    val diagnosis = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    servers.firstOrNull { it.id == diagnosis.value }?.let { target ->
+        LineDialog(target, vpnActive) { diagnosis.value = null }
+    }
     val chosen = selection.value?.intersect(all)
     androidx.activity.compose.BackHandler(enabled = chosen != null) { selection.value = null }
     fun toggle(id: Long) {
@@ -172,7 +177,8 @@ fun ServersScreen(
                                 onClick = { if (chosen != null) toggle(server.id) else { onSelect(server.id); onTerminal(server.id) } }
                             )
                             if (chosen == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { onTerminal(server.id) }) { Text(uiText("连接 SSH 终端", "SSH terminal")) }
+                                TextButton(onClick = { onTerminal(server.id) }) { Text("SSH") }
+                                TextButton(onClick = { diagnosis.value = server.id }) { Text(uiText("线路诊断", "Diagnose")) }
                                 TextButton(onClick = { onEdit(server.id) }) { Text(uiText("编辑", "Edit")) }
                                 TextButton(onClick = { toggle(server.id) }) { Text(uiText("多选", "Select")) }
                             }
@@ -264,7 +270,7 @@ private fun ServerCard(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = when (server.isOnline) { true -> PilotSuccess; false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.onSurfaceVariant }
+                        color = when (server.isOnline) { true -> delayColor(server.sshLatencyMs ?: 0); false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.onSurfaceVariant }
                     )
                     Text(
                         text = "SSH · TCP",
