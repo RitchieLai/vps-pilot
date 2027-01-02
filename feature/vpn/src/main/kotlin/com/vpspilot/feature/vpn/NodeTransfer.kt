@@ -121,18 +121,18 @@ private fun qr(value: String): Bitmap {
     return Bitmap.createBitmap(pixels, 900, 900, Bitmap.Config.ARGB_8888)
 }
 
-private suspend fun sendFile(context: Context, links: String, bitmap: Bitmap?) {
+private suspend fun sendFile(context: Context, profile: String, bitmap: Bitmap?) {
     val uri = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "node_exports").apply { mkdirs() }
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 600000 }?.forEach { it.delete() }
-        val file = File.createTempFile("vpn-", if (bitmap == null) ".txt" else ".png", dir)
+        val file = File.createTempFile("Pilot-", if (bitmap == null) ".yaml" else ".png", dir)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ file.delete() }, 600000L)
-        if (bitmap == null) file.writeText(links)
+        if (bitmap == null) file.writeText(profile, Charsets.UTF_8)
         else file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         FileProvider.getUriForFile(context, context.packageName + ".nodefiles", file)
     }
     val intent = Intent(Intent.ACTION_SEND).apply {
-        type = if (bitmap == null) "text/plain" else "image/png"
+        type = if (bitmap == null) "application/yaml" else "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newRawUri("VPN", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -143,7 +143,7 @@ private suspend fun sendFile(context: Context, links: String, bitmap: Bitmap?) {
 @Composable
 internal fun ExportDialog(
     id: Long, name: String, allIds: List<Long>, requireAuth: Boolean,
-    export: suspend (List<Long>) -> String, dismiss: () -> Unit
+    export: suspend (List<Long>) -> String, yaml: suspend (List<Long>) -> String, dismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -157,13 +157,18 @@ internal fun ExportDialog(
         scope.launch {
             try { task() }
             catch (e: CancellationException) { throw e }
+            catch (_: com.vpspilot.data.vpn.imports.MihomoYaml.UnsupportedFlow) {
+                context.notifyUser(uiText("当前 Flow 无法原样导出到 Mihomo，请改用链接分享。", "Unsupported Mihomo flow. Share a link instead."))
+            }
             catch (_: Exception) { context.notifyUser(uiText("导出失败，请检查凭据、文件权限或二维码容量", "Export failed. Check credentials, storage or QR size.")) }
             finally { busy = false }
         }
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) action {
-            val text = export(if (all) allIds else listOf(id))
+    var pending by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/yaml")) { uri ->
+        val text = pending
+        pending = null
+        if (uri != null && text != null) action {
             withContext(Dispatchers.IO) {
                 requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(text) }
             }
@@ -196,7 +201,12 @@ internal fun ExportDialog(
     }
     fun share(kind: String) = authorize {
         action {
-            val link = export(if (all) allIds else listOf(id))
+            val ids = if (all) allIds else listOf(id)
+            if (kind == "file") {
+                sendFile(context, yaml(ids), null)
+                return@action
+            }
+            val link = export(ids)
             when (kind) {
                 "qr" -> image = withContext(Dispatchers.Default) { qr(link) }
                 "copy" -> {
@@ -212,7 +222,6 @@ internal fun ExportDialog(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, link)
                 }, null))
-                "file" -> sendFile(context, link, null)
             }
         }
     }
@@ -242,9 +251,18 @@ internal fun ExportDialog(
                         TextButton(enabled = !busy, onClick = { share("qr") }) { Text(uiText("显示二维码", "Show QR")) }
                     }
                     TextButton(enabled = !busy, onClick = { share("copy") }) { Text(uiText("复制到剪贴板", "Copy links")) }
-                    TextButton(enabled = !busy, onClick = { share("file") }) { Text(uiText("分享配置文件", "Share file")) }
-                    TextButton(enabled = !busy, onClick = { authorize { save.launch("VPS-Pilot-nodes.txt") } }) {
-                        Text(uiText("保存配置文件", "Save file"))
+                    HorizontalDivider()
+                    Text(uiText("Mihomo / Clash Meta 配置 · 导入后默认全部走所选节点，不含 Pilot 分流规则。",
+                        "Mihomo / Clash Meta profile. All traffic uses the selected node. Pilot routing rules are excluded."),
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(enabled = !busy, onClick = { share("file") }) { Text(uiText("分享 YAML 配置", "Share YAML profile")) }
+                    TextButton(enabled = !busy, onClick = { authorize {
+                        action {
+                            pending = yaml(if (all) allIds else listOf(id))
+                            save.launch("VPS-Pilot.yaml")
+                        }
+                    } }) {
+                        Text(uiText("保存 YAML 配置", "Save YAML profile"))
                     }
                 }
             }

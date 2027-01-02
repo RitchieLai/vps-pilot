@@ -183,6 +183,17 @@ class VpnViewModel @Inject constructor(
 
     val selectedNodeId = _connectedNodeId.asStateFlow()
 
+    suspend fun exportYaml(ids: List<Long>): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        require(ids.isNotEmpty() && ids.size <= 1000)
+        val resolver = nodeRepository.credentialResolver()
+        val profile = com.vpspilot.data.vpn.imports.MihomoYaml()
+        ids.forEach { id ->
+            val node = requireNotNull(nodeRepository.getNode(id))
+            profile.add(node, requireNotNull(resolver.resolve(node)))
+        }
+        profile.profile()
+    }
+
     suspend fun exportLinks(ids: List<Long>): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         require(ids.isNotEmpty() && ids.size <= 1000)
         val resolver = nodeRepository.credentialResolver()

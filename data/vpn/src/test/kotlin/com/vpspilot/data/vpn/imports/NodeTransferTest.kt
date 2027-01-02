@@ -45,6 +45,34 @@ class NodeTransferTest {
         }
     }
 
+    @Test fun yamlProfile() {
+        val builder = MihomoYaml()
+        val dummy = java.util.UUID.randomUUID().toString()
+        builder.add(node, dummy)
+        builder.add(node.copy(transport = NodeTransport.WS, security = NodeSecurity.TLS,
+            wsHost = "example.org", wsPath = "/a:#"), dummy)
+        builder.add(node.copy(name = "DIRECT", transport = NodeTransport.GRPC, security = NodeSecurity.TLS,
+            grpcServiceName = "test"), dummy)
+        val hy = node.copy(name = "Pilot", protocol = NodeProtocol.HYSTERIA2,
+            credentialAlias = HyOptions.PREFIX + "fixture", portHopping = "443,9000-9010")
+        builder.add(hy, HyOptions.pack("a:#\n\"b", "混淆+&", "ab".repeat(32)))
+        val yaml = builder.profile()
+        assertFalse(yaml.contains("://"))
+        assertTrue(yaml.contains("short-id: \"0123\""))
+        assertTrue(yaml.contains("grpc-service-name: \"test\""))
+        assertTrue(yaml.contains("测试 + #1 (2)"))
+        assertTrue(yaml.contains("Pilot (2)"))
+        assertTrue(yaml.contains("DIRECT (2)"))
+        assertTrue(yaml.contains("MATCH,Pilot"))
+        // Synthetic fixture only, for independent parsing of CI test results.
+        println("BEGIN_YAML_FIXTURE\n" + yaml + "END_YAML_FIXTURE")
+    }
+
+    @Test(expected = MihomoYaml.UnsupportedFlow::class)
+    fun unknownFlowIsNotSilentlyDropped() {
+        MihomoYaml().add(node.copy(vlessFlow = "unsupported"), java.util.UUID.randomUUID().toString())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectOversize() { NodeLinkCodec.normalize("x".repeat(NodeLinkCodec.LIMIT + 1)) }
 }

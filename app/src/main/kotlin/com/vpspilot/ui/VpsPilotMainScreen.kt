@@ -256,6 +256,7 @@ fun VpsPilotMainScreen(
                     onRemove = vpnVm::removeSelected,
                     requireAuth = lockedSetting,
                     exportLinks = vpnVm::exportLinks,
+                    exportYaml = vpnVm::exportYaml,
                     routeLocked = activeId != null,
                     connectedNodeId = activeId ?: selectedNode,
                     statusLabel = liveVpn.connectionLabel(),

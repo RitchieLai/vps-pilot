@@ -78,6 +78,7 @@ fun VpnScreen(
     statusLabel: String = uiText("未连接", "Disconnected"),
     isTestingAll: Boolean = false,
     requireAuth: Boolean = true,
+    exportYaml: suspend (List<Long>) -> String,
     exportLinks: suspend (List<Long>) -> String = { error("No exporter") },
     onSelectNode: (Long) -> Unit = {},
     onToggleConnection: () -> Unit = {},
@@ -91,7 +92,7 @@ fun VpnScreen(
 ) {
     val sharing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
     nodes.firstOrNull { it.id == sharing.value }?.let { selected ->
-        ExportDialog(selected.id, selected.name, nodes.map { it.id }, requireAuth, exportLinks) { sharing.value = null }
+        ExportDialog(selected.id, selected.name, nodes.map { it.id }, requireAuth, exportLinks, exportYaml) { sharing.value = null }
     }
     val current = nodes.firstOrNull { it.id == connectedNodeId }
 
