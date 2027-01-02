@@ -52,8 +52,8 @@ object Corners {
     /** 12dp — 控件（按钮、输入框） */
     val medium = 12.dp
 
-    /** 16dp — 卡片 */
-    val card = 16.dp
+    /** 18dp — 卡片 */
+    val card = 18.dp
 
     /** 24dp — 大容器 / FAB */
     val large = 24.dp

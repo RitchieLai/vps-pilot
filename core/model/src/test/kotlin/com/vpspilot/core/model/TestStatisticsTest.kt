@@ -18,8 +18,16 @@ class TestStatisticsTest {
             targetName = "Example",
             mode = TestMode.DIRECT,
             totalMs = totalMs,
+            errorType = if (success) null else TestErrorType.TIMEOUT,
             success = success
         )
+
+    @Test
+    fun httpFailureIsNotTimeout() {
+        val denied = result(10, false).copy(errorType = TestErrorType.HTTP_4XX)
+        assertEquals(0.0, TestStatistics.summarize(listOf(denied)).timeoutRate, 0.001)
+        assertEquals(0.5, TestStatistics.summarize(listOf(denied, result(0,false))).timeoutRate, 0.001)
+    }
 
     @Test
     fun `空样本返回全零`() {
@@ -87,10 +95,10 @@ class TestStatisticsTest {
     @Test
     fun `抖动为相邻差值的平均绝对值`() {
         // 排序后 [100, 120, 100] → 实际排序 [100, 100, 120]
-        // 相邻差: |100-100|=0, |120-100|=20 → 平均 = 10
+        // 按采样顺序，两次相邻差都为 20
         val results = listOf(result(100), result(120), result(100))
         val summary = TestStatistics.summarize(results)
-        assertEquals(10.0, summary.jitterMs, 0.001)
+        assertEquals(20.0, summary.jitterMs, 0.001)
     }
 
     @Test

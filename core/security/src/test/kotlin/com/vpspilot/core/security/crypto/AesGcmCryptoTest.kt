@@ -163,4 +163,14 @@ class AesGcmCryptoTest {
         assertEquals(32, b.size)
         assertTrue("两次生成的随机字节不应相同", !a.contentEquals(b))
     }
+
+    @Test fun providerIvKeepsExistingEnvelope() {
+        val text = "测试节点"
+        val bytes = java.util.Base64.getDecoder().decode(AesGcmCrypto.encrypt(text, key))
+        assertEquals(12 + text.toByteArray().size + 16, bytes.size)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key,
+            javax.crypto.spec.GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+        assertEquals(text, String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
+    }
 }

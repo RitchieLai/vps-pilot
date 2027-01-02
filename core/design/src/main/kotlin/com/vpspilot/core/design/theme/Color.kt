@@ -20,19 +20,19 @@ import androidx.compose.ui.graphics.Color
 // ─────────────────────────────────────────────
 
 /** 主色：科技蓝 */
-val BrandBlue = Color(0xFF4A9EFF)
+val BrandBlue = Color(0xFF69B1FF)
 
 /** 主色深阶：用于按下态、容器背景 */
-val BrandBlueDark = Color(0xFF1A6FD4)
+val BrandBlueDark = Color(0xFF163F72)
 
 /** 主色浅阶：浅色主题的 primary */
-val BrandBlueDeep = Color(0xFF0B5CD5)
+val BrandBlueDeep = Color(0xFF005CC8)
 
 /** 辅色：青蓝，用于数据可视化强调 */
 val BrandCyan = Color(0xFF39D2E3)
 
 /** 青蓝深阶 */
-val BrandCyanDark = Color(0xFF00838F)
+val BrandCyanDark = Color(0xFF006770)
 
 // ─────────────────────────────────────────────
 // 语义状态色
@@ -58,41 +58,41 @@ val StatusNeutral = Color(0xFF8B949E)
 // ─────────────────────────────────────────────
 
 /** 背景：深灰黑 */
-val DarkBackground = Color(0xFF0D1117)
+val DarkBackground = Color(0xFF0B0B0E)
 
 /** 卡片表面 */
-val DarkSurface = Color(0xFF161B22)
+val DarkSurface = Color(0xFF1C1C1E)
 
 /** 表面变体：输入框、次级卡片 */
-val DarkSurfaceVariant = Color(0xFF1C2128)
+val DarkSurfaceVariant = Color(0xFF2C2C2E)
 
 /** 表面抬高（嵌套卡片） */
-val DarkSurfaceElevated = Color(0xFF21262D)
+val DarkSurfaceElevated = Color(0xFF38383A)
 
 /** 轻量边框 */
-val DarkOutline = Color(0xFF30363D)
+val DarkOutline = Color(0xFF89898F)
 
 /** 边框弱化 */
-val DarkOutlineVariant = Color(0xFF21262D)
+val DarkOutlineVariant = Color(0xFF414146)
 
-val DarkTextPrimary = Color(0xFFE6EDF3)
-val DarkTextSecondary = Color(0xFF9BA7B4)
-val DarkTextTertiary = Color(0xFF8892A0)
+val DarkTextPrimary = Color(0xFFF7F7FA)
+val DarkTextSecondary = Color(0xFFBDBDC7)
+val DarkTextTertiary = Color(0xFFAAAAAF)
 
 // ─────────────────────────────────────────────
 // 浅色主题
 // ─────────────────────────────────────────────
 
-val LightBackground = Color(0xFFF6F8FA)
+val LightBackground = Color(0xFFF2F2F7)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFF0F3F6)
-val LightSurfaceElevated = Color(0xFFE8EDF2)
-val LightOutline = Color(0xFFD0D7DE)
-val LightOutlineVariant = Color(0xFFE4E9EF)
+val LightSurfaceVariant = Color(0xFFF2F2F7)
+val LightSurfaceElevated = Color(0xFFE5E5EA)
+val LightOutline = Color(0xFF797980)
+val LightOutlineVariant = Color(0xFFDADAE0)
 
-val LightTextPrimary = Color(0xFF1F2328)
-val LightTextSecondary = Color(0xFF59636E)
-val LightTextTertiary = Color(0xFF818B98)
+val LightTextPrimary = Color(0xFF16161B)
+val LightTextSecondary = Color(0xFF575760)
+val LightTextTertiary = Color(0xFF686870)
 
 // ─────────────────────────────────────────────
 // 语义映射

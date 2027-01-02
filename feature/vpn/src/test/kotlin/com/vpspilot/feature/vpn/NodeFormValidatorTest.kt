@@ -8,6 +8,13 @@ import org.junit.Test
  * 节点表单校验器单元测试。
  */
 class NodeFormValidatorTest {
+    @Test fun preserveMissingImportedShortIdOnly() {
+        val imported = vless().copy(editingId = 12L, originalEmptyShortId = true, realityShortId = "", flow = "")
+        assertTrue(NodeFormValidator.validate(imported.copy(name = "Renamed")).isEmpty())
+        assertTrue("realityShortId" in NodeFormValidator.validate(imported.copy(realityShortId = "xyz")))
+        assertTrue("realityShortId" in NodeFormValidator.validate(imported.copy(originalEmptyShortId = false)))
+    }
+
 
     private fun vless() = NodeForm(
         name = "香港-VLESS",

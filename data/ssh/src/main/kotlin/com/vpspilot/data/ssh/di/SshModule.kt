@@ -26,7 +26,6 @@ object SshModule {
      * 需求明确禁止「自动接受所有主机密钥」。
      */
     @Provides
-    @Singleton
     fun provideSshClient(verifier: SshHostKeyVerifier): SshClient =
         JschSshClient(verifier)
 

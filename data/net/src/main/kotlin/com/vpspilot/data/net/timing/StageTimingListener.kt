@@ -114,7 +114,7 @@ class StageTimingListener : okhttp3.EventListener() {
         networkResponse: okhttp3.Response,
         nextRequest: okhttp3.Request?
     ) {
-        redirectCount++
+        if (nextRequest != null && networkResponse.isRedirect) redirectCount++
         super.followUpDecision(call, networkResponse, nextRequest)
     }
 

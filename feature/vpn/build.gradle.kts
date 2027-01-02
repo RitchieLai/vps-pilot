@@ -31,6 +31,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.activity.compose)
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation(project(":domain"))
     implementation(project(":core:model"))
     implementation(project(":core:common"))

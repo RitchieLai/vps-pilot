@@ -4,6 +4,7 @@ import com.vpspilot.core.model.NodeProtocol
 import com.vpspilot.core.model.NodeSecurity
 import com.vpspilot.core.model.NodeTransport
 import com.vpspilot.core.model.ProxyNode
+import com.vpspilot.data.vpn.imports.HyOptions
 
 /**
  * Xray 配置文件生成器。
@@ -16,9 +17,30 @@ import com.vpspilot.core.model.ProxyNode
  * - 所有字段名严格遵循 Xray-core 官方配置规范
  *
  * 注意：本类只处理 Xray 支持的协议（VLESS / Trojan / Shadowsocks / TUIC）。
- * Hysteria2 需 sing-box 内核，不在此处理。
+ * HY2 使用 Xray 原生 Hysteria 2 传输。
  */
 object XrayConfigBuilder {
+    // Only these services opt into local A/AAAA lookup. All other queries retain
+    // Android's original wire format and DNS destination via the VPN outbound.
+    private val domestic = listOf(
+        "qq.com", "wechat.com", "weixin.com", "qpic.cn",
+        "qlogo.cn", "tenpay.com", "wechatpay.cn", "taobao.com",
+        "alipay.com", "jd.com", "meituan.com", "douyin.com",
+        "bilibili.com", "servicewechat.com", "gtimg.com", "myqcloud.com",
+        "tencent.com", "qqmail.com", "alicdn.com", "tmall.com",
+        "amap.com", "autonavi.com", "jdcloud.com", "360buyimg.com",
+        "dianping.com", "meituan.net", "baidu.com", "bdstatic.com",
+        "hdslb.com", "bilivideo.com", "douyincdn.com", "snssdk.com",
+        "xiaohongshu.com", "xhscdn.com", "pinduoduo.com", "yangkeduo.com",
+        "netease.com", "163.com", "126.com",
+    )
+    private val aiServices = listOf(
+        "chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com",
+        "oaistatsig.com", "cdn.openaimerge.com", "challenges.cloudflare.com",
+        "google.com", "googleapis.com", "gstatic.com", "googleusercontent.com"
+    )
+    private fun domainRules(names: List<String>) = names.joinToString(",") { "\"domain:$it\"" }
+
 
     /**
      * 生成用于「单个节点延迟测速」的配置。
@@ -37,16 +59,59 @@ object XrayConfigBuilder {
         node: ProxyNode,
         credential: String,
         localSocksPort: Int,
-        logLevel: String = "warning"
+        logLevel: String = "warning",
+        systemTun: Boolean = false,
+        proxyDomains: List<String>? = null,
+        exitQueryPort: Int? = null,
+        splitDns: Boolean = true,
+        playUids: Set<Int> = emptySet(),
+        tcpCompat: Boolean = false
     ): String {
-        require(node.protocol != NodeProtocol.HYSTERIA2) {
-            "Hysteria2 需 sing-box 内核，Xray 配置生成器不支持该协议"
-        }
-
         return buildString {
             append("{")
             append("\"log\":{\"loglevel\":\"").append(logLevel).append("\"},")
 
+            if (systemTun) append(""""stats":{},"policy":{"system":{"statsOutboundUplink":true,"statsOutboundDownlink":true}},""")
+            // One fixed HTTPS destination only. No general-purpose local proxy.
+            val exitInbound = exitQueryPort?.let { port ->
+                require(systemTun && port in 1024..65535)
+                """,{"tag":"pilot-exit","listen":"127.0.0.1","port":$port,"protocol":"tunnel","settings":{"rewriteAddress":"ipwho.is","rewritePort":443,"allowedNetwork":"tcp"}}"""
+            }.orEmpty()
+            val compat = tcpCompat && systemTun
+            val google = listOf("google.com", "googleapis.com", "googleusercontent.com",
+                "gvt1.com", "gvt2.com", "gvt3.com", "ggpht.com", "gstatic.com",
+                "youtube.com", "googlevideo.com", "ytimg.com", "youtubei.googleapis.com")
+            val quicRule = """{"type":"field","inboundTag":["pilot-tun"],"network":"udp","port":"443","domain":[${domainRules(google)}],"outboundTag":"google-quic-off"}"""
+            val dnsRule = """{"type":"field","inboundTag":["pilot-tun"],"ip":["1.1.1.1","8.8.8.8"],"network":"tcp,udp","port":"53","outboundTag":"pilot-dns"}"""
+            if (proxyDomains != null) {
+                require(systemTun && proxyDomains.isNotEmpty())
+                val safe = Regex("[a-z0-9.-]+")
+                require(proxyDomains.all { safe.matches(it) })
+                val domains = domainRules((proxyDomains + aiServices + google).distinct())
+                if (splitDns) append(""""dns":{"servers":["localhost"]},""")
+                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":false,"destOverride":["http","tls","quic"],"domainsExcluded":[${domainRules(domestic)}]}}$exitInbound],""")
+                append(""""routing":{"domainStrategy":"AsIs","rules":[""")
+                if (exitQueryPort != null) append("""{"type":"field","inboundTag":["pilot-exit"],"outboundTag":"proxy"},""")
+                if (compat) append("$quicRule,")
+                if (splitDns || compat) {
+                    // Match only Android VPN DNS endpoints; upstream requests cannot loop back.
+                    append("$dnsRule,")
+                } else {
+                    append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"53","outboundTag":"proxy"},""")
+                }
+                append("""{"type":"field","ip":["1.1.1.1","8.8.8.8"],"port":"853","outboundTag":"proxy"},""")
+                append("""{"type":"field","domain":[$domains],"outboundTag":"proxy"}""")
+                val owners = playUids.filter { it >= 10000 }.sorted().joinToString(",") { "\"$it\"" }
+                if (owners.isNotEmpty()) {
+                    append(""",{"type":"field","inboundTag":["pilot-tun"],"network":"tcp,udp","port":"443,5228-5230","ip":["0.0.0.0/0","::/0"],"process":[$owners],"outboundTag":"proxy"}""")
+                }
+                append("]},")
+            } else if (compat) {
+                append(""""inbounds":[{"tag":"pilot-tun","port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400},"sniffing":{"enabled":true,"routeOnly":true,"destOverride":["quic"]}}$exitInbound],""")
+                append(""""routing":{"domainStrategy":"AsIs","rules":[$dnsRule,$quicRule]},""")
+            } else if (systemTun) {
+                append(""" "inbounds":[{"port":0,"protocol":"tun","settings":{"name":"vpspilot","mtu":1400}}$exitInbound],""".trimStart())
+            } else {
             // 本地 SOCKS 入站
             append("\"inbounds\":[{")
             append("\"tag\":\"socks-in\",")
@@ -56,9 +121,21 @@ object XrayConfigBuilder {
             append("\"settings\":{\"auth\":\"noauth\",\"udp\":true}")
             append("}],")
 
+            }
             // 出站：目标节点
             append("\"outbounds\":[")
-            append(buildOutbound(node, credential))
+            // Xray uses the first outbound for unmatched traffic.
+            if (proxyDomains != null) append("""{"tag":"direct","protocol":"freedom","settings":{}},""")
+            append(if (node.protocol == NodeProtocol.HYSTERIA2) hysteria(node, credential) else buildOutbound(node, credential))
+            if (compat) append(""",{"tag":"google-quic-off","protocol":"blackhole","settings":{}}""")
+            if (proxyDomains != null && splitDns || compat) {
+                val rewrite = if (compat) """"rewriteNetwork":"tcp",""" else ""
+                // "direct" here means forwarding the DNS packet unmodified. dialerProxy
+                // forces that forward through the node, not through the direct outbound.
+                append(""",{"tag":"pilot-dns","protocol":"dns","streamSettings":{"sockopt":{"dialerProxy":"proxy"}},"settings":{${rewrite}"rules":[""")
+                if (proxyDomains != null && splitDns) append("""{"action":"hijack","qType":"1,28","domain":[${domainRules(domestic)}]},""")
+                append("""{"action":"direct"}]}}""")
+            }
             append("]")
             append("}")
         }
@@ -67,6 +144,25 @@ object XrayConfigBuilder {
     /**
      * 生成 outbound 片段。
      */
+    private fun hysteria(node: ProxyNode, secret: String): String = buildString {
+        val (password, obfs, pin) = HyOptions.unpack(node.credentialAlias, secret)
+        require(password.isNotBlank() && HyOptions.validPin(pin) && node.port in 1..65535)
+        val host = node.server.removeSurrounding("[", "]")
+        val sni = node.sni?.takeIf { it.isNotBlank() } ?: host
+        append("""{"tag":"proxy","protocol":"hysteria","settings":{"version":2,"address":"${escape(host)}","port":${node.port}},"streamSettings":{""")
+        append(""""network":"hysteria","security":"tls","tlsSettings":{"serverName":"${escape(sni)}","alpn":["h3"]""")
+        if (pin.isNotEmpty()) append(""","pinnedPeerCertSha256":"$pin"""")
+        append("""},"hysteriaSettings":{"version":2,"auth":"${escape(password)}"}""")
+        val masks = mutableListOf<String>()
+        node.portHopping?.takeIf { it.isNotBlank() }?.let {
+            require(HyOptions.validPorts(it))
+            masks += """{"type":"udphop","settings":{"mode":"intervalRemote","remotePorts":"$it","interval":30}}"""
+        }
+        if (obfs.isNotEmpty()) masks += """{"type":"salamander","settings":{"password":"${escape(obfs)}"}}"""
+        if (masks.isNotEmpty()) append(""","finalmask":{"udp":[${masks.joinToString(",")}]}""")
+        append("}}")
+    }
+
     private fun buildOutbound(node: ProxyNode, credential: String): String = buildString {
         append("{\"tag\":\"proxy\",")
         append("\"protocol\":\"").append(protocolName(node.protocol)).append("\",")
@@ -90,7 +186,7 @@ object XrayConfigBuilder {
         NodeProtocol.TROJAN -> "trojan"
         NodeProtocol.SHADOWSOCKS -> "shadowsocks"
         NodeProtocol.TUIC -> "tuic"
-        NodeProtocol.HYSTERIA2 -> error("由 sing-box 处理")
+        NodeProtocol.HYSTERIA2 -> error("HY2 使用独立出站生成器")
     }
 
     private fun buildSettings(node: ProxyNode, credential: String, address: String): String =
@@ -127,7 +223,7 @@ object XrayConfigBuilder {
 
             NodeProtocol.TUIC -> "{}"   // 预留
 
-            NodeProtocol.HYSTERIA2 -> error("由 sing-box 处理")
+            NodeProtocol.HYSTERIA2 -> error("HY2 使用独立出站生成器")
         }
 
     /**
@@ -139,7 +235,10 @@ object XrayConfigBuilder {
     private fun vlessFlow(node: ProxyNode): String {
         val isTlsLike = node.security == NodeSecurity.TLS || node.security == NodeSecurity.REALITY
         val isRawTcp = node.transport == NodeTransport.TCP
-        return if (isTlsLike && isRawTcp) "xtls-rprx-vision" else ""
+        if (!isTlsLike || !isRawTcp) return ""
+        val flow = node.vlessFlow ?: "xtls-rprx-vision"
+        require(flow in setOf("", "xtls-rprx-vision", "xtls-rprx-vision-udp443"))
+        return flow
     }
 
     /**

@@ -33,6 +33,7 @@ android {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":core:model"))
+    implementation(project(":core:security"))
     implementation(project(":core:common"))
     implementation(project(":core:ui"))
     implementation(project(":core:design"))
@@ -60,6 +61,7 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)

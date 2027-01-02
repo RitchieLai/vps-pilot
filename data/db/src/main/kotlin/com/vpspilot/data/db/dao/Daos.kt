@@ -23,6 +23,12 @@ import kotlinx.coroutines.flow.Flow
  */
 @Dao
 interface ServerDao {
+    @androidx.room.Delete
+    suspend fun removeSelected(rows: List<ServerEntity>): Int
+
+    @Query("UPDATE server SET host_key_fingerprint = NULL WHERE id = :id AND host = :host AND port = :port AND host_key_fingerprint = :expected")
+    suspend fun clearVerifiedPin(id: Long, host: String, port: Int, expected: String): Int
+
 
     // ---- 服务器 CRUD ----
 
@@ -45,7 +51,7 @@ interface ServerDao {
     suspend fun insert(server: ServerEntity): Long
 
     @Update
-    suspend fun update(server: ServerEntity)
+    suspend fun update(server: ServerEntity): Int
 
     @Query("DELETE FROM server WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -129,6 +135,9 @@ interface ServerDao {
  */
 @Dao
 interface NodeDao {
+    @androidx.room.Delete
+    suspend fun removeSelected(rows: List<NodeEntity>): Int
+
 
     @Query("SELECT * FROM node ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<NodeEntity>>
@@ -146,7 +155,7 @@ interface NodeDao {
     suspend fun insert(node: NodeEntity): Long
 
     @Update
-    suspend fun update(node: NodeEntity)
+    suspend fun update(node: NodeEntity): Int
 
     @Query("DELETE FROM node WHERE id = :id")
     suspend fun deleteById(id: Long)

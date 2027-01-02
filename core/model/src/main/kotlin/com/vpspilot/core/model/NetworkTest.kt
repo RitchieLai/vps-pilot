@@ -124,6 +124,7 @@ object TestStatistics {
             return TestSummary(0, 0, 0.0, 0, 0, 0.0, 0.0, 0.0, 0.0)
         }
 
+        val timeoutFraction = results.count { it.errorType == TestErrorType.TIMEOUT }.toDouble() / results.size
         val successful = results.filter { it.success }
         if (successful.isEmpty()) {
             return TestSummary(
@@ -131,7 +132,7 @@ object TestStatistics {
                 successCount = 0,
                 avgMs = 0.0, minMs = 0, maxMs = 0,
                 p50Ms = 0.0, p95Ms = 0.0, jitterMs = 0.0,
-                timeoutRate = 1.0
+                timeoutRate = timeoutFraction
             )
         }
 
@@ -140,7 +141,7 @@ object TestStatistics {
 
         val avg = latencies.average()
         val jitter = if (n < 2) 0.0 else {
-            latencies.zipWithNext { a, b -> kotlin.math.abs(b - a) }.average()
+            successful.zipWithNext { a, b -> kotlin.math.abs(b.totalMs - a.totalMs) }.average()
         }
 
         return TestSummary(
@@ -152,7 +153,7 @@ object TestStatistics {
             p50Ms = percentile(latencies, 50.0),
             p95Ms = percentile(latencies, 95.0),
             jitterMs = jitter,
-            timeoutRate = (results.size - successful.size).toDouble() / results.size
+            timeoutRate = timeoutFraction
         )
     }
 

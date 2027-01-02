@@ -1,5 +1,6 @@
 package com.vpspilot.feature.terminal
 
+import com.vpspilot.core.model.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import com.vpspilot.core.ui.component.LoadingState
 fun TerminalScreen(
     modifier: Modifier = Modifier,
     state: TerminalUiState = remember { TerminalUiState() },
+    onBack: () -> Unit = {},
     onEvent: (TerminalEvent) -> Unit = {}
 ) {
     var inputText by remember { mutableStateOf("") }
@@ -61,9 +63,10 @@ fun TerminalScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TextButton(onClick = onBack) { Text(uiText("返回", "Back")) }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = state.hostLabel.ifEmpty { "SSH 终端" },
+                    text = state.hostLabel.ifEmpty { uiText("SSH 终端", "SSH terminal") },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -77,11 +80,11 @@ fun TerminalScreen(
 
             if (state.connected) {
                 TextButton(onClick = { onEvent(TerminalEvent.Disconnect) }) {
-                    Text("断开")
+                    Text(uiText("断开", "Disconnect"))
                 }
-            } else if (state.errorMessage != null) {
+            } else if (!state.connecting && state.pendingKey == null) {
                 TextButton(onClick = { onEvent(TerminalEvent.Reconnect) }) {
-                    Text("重连")
+                    Text(uiText("重连", "Reconnect"))
                 }
             }
         }
@@ -89,7 +92,7 @@ fun TerminalScreen(
         // ── 主区域 ──
         Box(modifier = Modifier.weight(1f)) {
             when {
-                state.connecting -> LoadingState(message = "正在连接…")
+                state.connecting -> LoadingState(message = uiText("正在连接…", "Connecting…"))
 
                 state.errorMessage != null && !state.connected ->
                     ConnectionFailedState(
@@ -97,7 +100,7 @@ fun TerminalScreen(
                         onRetry = { onEvent(TerminalEvent.Reconnect) }
                     )
 
-                else -> TerminalView(buffer = state.buffer)
+                else -> androidx.compose.runtime.key(state.revision) { TerminalView(buffer = state.buffer) }
             }
         }
 
@@ -112,23 +115,32 @@ fun TerminalScreen(
             )
         }
 
-        // ── 隐藏输入框（承接软键盘） ──
-        // 用户通过系统键盘输入时，逐字符发到 PTY
-        BasicTextField(
-            value = inputText,
-            onValueChange = { newValue ->
-                // 只发送新增的字符
-                if (newValue.length > inputText.length) {
-                    onEvent(TerminalEvent.Input(newValue.substring(inputText.length)))
-                }
-                inputText = ""   // 立即清空（终端不回显输入缓冲）
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            singleLine = true
-        )
+        if (state.connected) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = inputText,
+                    onValueChange = { value ->
+                        if (value.isNotEmpty()) onEvent(TerminalEvent.Input(value))
+                        inputText = ""
+                    },
+                    modifier = Modifier.weight(1f).padding(12.dp),
+                    textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp),
+                    decorationBox = { field ->
+                        Box {
+                            Text(uiText("点此输入 SSH 命令", "Enter SSH command"), style = MaterialTheme.typography.bodySmall)
+                            field()
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSend = { onEvent(TerminalEvent.Input("\r")) }
+                    ),
+                    singleLine = true
+                )
+                TextButton(onClick = { onEvent(TerminalEvent.Input("\u007f")) }) { Text(uiText("退格", "Del")) }
+                TextButton(onClick = { onEvent(TerminalEvent.Input("\r")) }) { Text(uiText("回车", "Enter")) }
+            }
+        }
     }
 }

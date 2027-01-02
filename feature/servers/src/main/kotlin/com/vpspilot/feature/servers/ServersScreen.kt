@@ -1,5 +1,7 @@
 package com.vpspilot.feature.servers
 
+import com.vpspilot.core.model.uiText
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,8 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vpspilot.core.design.theme.Corners
 import com.vpspilot.core.design.theme.Spacing
-import com.vpspilot.core.design.theme.StatusBad
-import com.vpspilot.core.design.theme.StatusGood
+import com.vpspilot.core.design.theme.PilotSuccess
 import com.vpspilot.core.design.theme.usageColor
 import com.vpspilot.core.model.ServerListItem
 import com.vpspilot.core.ui.component.EmptyState
@@ -51,26 +52,43 @@ import com.vpspilot.core.ui.component.VpsCard
  */
 @Composable
 fun ServersScreen(
+    vpnActive: Boolean = false,
+    onRemove: suspend (Set<Long>) -> Unit,
     modifier: Modifier = Modifier,
     servers: List<ServerListItem> = emptyList(),
     selectedId: Long? = null,
     isRefreshing: Boolean = false,
     privacyMode: Boolean = false,
+    onTerminal: (Long) -> Unit,
     onSelect: (Long) -> Unit = {},
+    onEdit: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
     onRefresh: () -> Unit = {},
     serverError: String? = null
 ) {
+    val selection = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Set<Long>?>(null) }
+    val all = servers.map { it.id }.toSet()
+    val diagnosis = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+    servers.firstOrNull { it.id == diagnosis.value }?.let { target ->
+        LineDialog(target, vpnActive) { diagnosis.value = null }
+    }
+    val chosen = selection.value?.intersect(all)
+    androidx.activity.compose.BackHandler(enabled = chosen != null) { selection.value = null }
+    fun toggle(id: Long) {
+        val current = chosen.orEmpty()
+        selection.value = if (id in current) current - id else current + id
+    }
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(
+            if (chosen == null) FloatingActionButton(
                 onClick = onAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "添加服务器")
+                Icon(Icons.Default.Add, contentDescription = uiText("添加服务器", "Add server"))
             }
         }
     ) { innerPadding ->
@@ -79,6 +97,9 @@ fun ServersScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (chosen != null) {
+                com.vpspilot.core.ui.component.SelectionBar(chosen, all, true, { selection.value = it }, onRemove)
+            } else {
             // 顶部标题行
             Row(
                 modifier = Modifier
@@ -87,15 +108,15 @@ fun ServersScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = "服务器",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = uiText("服务器", "Servers"),
+                        style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     if (servers.isNotEmpty()) {
                         Text(
-                            text = "共 ${servers.size} 台 · 在线 ${servers.count { it.isOnline == true }} 台",
+                            text = uiText("共 ${servers.size} 台 · 在线 ${servers.count { it.isOnline == true }} 台", "${servers.size} total · ${servers.count { it.isOnline == true }} online"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp)
@@ -103,10 +124,11 @@ fun ServersScreen(
                     }
                 }
                 TextButton(onClick = onRefresh, enabled = !isRefreshing) {
-                    Text(if (isRefreshing) "刷新中…" else "刷新")
+                    Text(if (isRefreshing) uiText("刷新中…", "Refreshing…") else uiText("刷新", "Refresh"))
                 }
             }
 
+            }
             if (servers.isEmpty()) {
                 Column {
                     if (serverError != null) {
@@ -118,9 +140,9 @@ fun ServersScreen(
                         )
                     }
                     EmptyState(
-                        title = "暂无服务器",
-                        description = "添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。",
-                        actionText = "添加服务器",
+                        title = uiText("暂无服务器", "No servers"),
+                        description = uiText("添加 VPS 后，可通过 SSH 查看状态、打开终端、执行测速。", "Add a VPS to monitor it and connect via SSH."),
+                        actionText = uiText("添加服务器", "Add server"),
                         onAction = onAdd
                     )
                 }
@@ -147,11 +169,19 @@ fun ServersScreen(
                         }
                         items(list, key = { it.id }) { server ->
                             ServerCard(
-                                server = server,
-                                selected = server.id == selectedId,
+                                marked = chosen?.contains(server.id),
+                            onHold = { toggle(server.id) },
+                            server = server,
+                                selected = chosen?.contains(server.id) ?: (server.id == selectedId),
                                 privacyMode = privacyMode,
-                                onClick = { onSelect(server.id) }
+                                onClick = { if (chosen != null) toggle(server.id) else { onSelect(server.id); onTerminal(server.id) } }
                             )
+                            if (chosen == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { onTerminal(server.id) }) { Text("SSH") }
+                                TextButton(onClick = { diagnosis.value = server.id }) { Text(uiText("线路诊断", "Diagnose")) }
+                                TextButton(onClick = { onEdit(server.id) }) { Text(uiText("编辑", "Edit")) }
+                                TextButton(onClick = { toggle(server.id) }) { Text(uiText("多选", "Select")) }
+                            }
                         }
                     }
                 }
@@ -164,28 +194,28 @@ fun ServersScreen(
  * 单个服务器卡片。
  */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ServerCard(
+    marked: Boolean?,
+    onHold: () -> Unit,
     server: ServerListItem,
     selected: Boolean,
     privacyMode: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
-        onClick = onClick,
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onHold),
         shape = RoundedCornerShape(Corners.card),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(modifier = Modifier.padding(Spacing.xl)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 图标方块
+                if (marked != null) androidx.compose.material3.Checkbox(checked = marked, onCheckedChange = null)
+            // 图标方块
                 Surface(
                     shape = RoundedCornerShape(Corners.small),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -231,15 +261,19 @@ private fun ServerCard(
                 // 右侧：SSH 延迟
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = server.sshLatencyMs?.let { "$it ms" } ?: "—",
+                        text = server.sshLatencyMs?.let { "$it ms" } ?: when {
+                            server.isOnline == null -> uiText("测量中", "Testing")
+                            server.sshTimedOut -> uiText("超时", "Timeout")
+                            else -> uiText("连接失败", "Failed")
+                        },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        color = if (server.isOnline == true) StatusGood else StatusBad
+                        color = when (server.isOnline) { true -> delayColor(server.sshLatencyMs ?: 0); false -> MaterialTheme.colorScheme.error; null -> MaterialTheme.colorScheme.onSurfaceVariant }
                     )
                     Text(
-                        text = "SSH",
+                        text = "SSH · TCP",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
